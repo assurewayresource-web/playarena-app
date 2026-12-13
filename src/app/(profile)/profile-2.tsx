@@ -37,7 +37,7 @@ export default function AboutYou() {
   return (
     <ProfileStepLayout
       step={2}
-      onBack={() => router.back()}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile-1'))}
       footer={
         <View style={styles.footer}>
           <Button label={t('common.continue')} onPress={onContinue} />

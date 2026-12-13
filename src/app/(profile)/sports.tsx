@@ -48,7 +48,7 @@ export default function SportsYouPlay() {
       sports: selected,
       language: language ?? (active.language as Language),
     });
-    router.replace('/location');
+    router.push('/location');
   };
 
   const tamilFirst = active.language === 'ta';
@@ -56,7 +56,7 @@ export default function SportsYouPlay() {
   return (
     <ProfileStepLayout
       step={3}
-      onBack={() => router.back()}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile-2'))}
       footer={<Button label={t('profile.finish')} onPress={onFinish} disabled={selected.length === 0} />}
     >
       <AppText variant="sheetTitle" accessibilityRole="header">

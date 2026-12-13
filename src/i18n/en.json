@@ -3,7 +3,9 @@
     "continue": "Continue",
     "close": "Close",
     "back": "Go back",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "comingSoon": "Coming soon",
+    "comingSoonBody": "This screen isn't built yet."
   },
   "brand": {
     "govTa": "தமிழ்நாடு அரசு",
@@ -66,10 +68,6 @@
     "playServices": "Google Play services is not available on this device.",
     "generic": "Something went wrong. Please try again."
   },
-  "next": {
-    "title": "Profile saved",
-    "body": "Location & ward (screens 9–10) is the next build step."
-  },
   "profile": {
     "title": "Create profile",
     "step": "Step {{n}} of 3",
@@ -112,5 +110,118 @@
       "dobRange": "Check the year — age must be between 5 and 100.",
       "sportsRequired": "Pick at least one sport."
     }
+  },
+  "location": {
+    "title": "Where do you play?",
+    "subtitle": "Choose your area to see venues and live slots nearby.",
+    "search": "Search area or locality",
+    "clearSearch": "Clear search",
+    "useCurrent": "Use my current location",
+    "useCurrentHint": "Detects nearest venues automatically",
+    "detecting": "Finding your location…",
+    "available": "Available in {{city}}",
+    "comingSoon": "Coming soon",
+    "soon": "Soon",
+    "next": "Next",
+    "noResults": "No area matches “{{q}}”.",
+    "found": "Nearest area: {{name}}",
+    "denied": "Location permission is off. Pick your area from the list instead.",
+    "unavailable": "Couldn't get your location. Pick your area from the list.",
+    "outside": "We don't have venues near you yet. Pick an area from the list.",
+    "soonNearest": "{{name}} is coming soon. Pick an area from the list.",
+    "wards_one": "{{count}} ward",
+    "wards_other": "{{count}} wards",
+    "venues_one": "{{count}} venue",
+    "venues_other": "{{count}} venues",
+    "courts_one": "{{count}} court",
+    "courts_other": "{{count}} courts"
+  },
+  "ward": {
+    "title": "Select your ward",
+    "subtitle": "See courts and live slots in your ward first.",
+    "search": "Search ward number",
+    "change": "Change",
+    "changeArea": "Change area, current: {{name}}",
+    "zone": "{{name}} zone · {{count}} wards",
+    "name": "Ward {{n}}",
+    "noVenues": "No venues yet",
+    "live_one": "{{count}} venue · live slots",
+    "live_other": "{{count}} venues · live slots",
+    "soon": "Soon",
+    "confirm": "Confirm Ward {{n}}",
+    "confirmNone": "Select a ward",
+    "noResults": "No ward matches “{{q}}”."
+  },
+  "notifications": {
+    "title": "Turn on notifications",
+    "body": "Get reminders before your game, refund updates and alerts when slots open up.",
+    "allow": "Allow notifications",
+    "notNow": "Not now"
+  },
+  "tabs": {
+    "home": "Home",
+    "bookings": "Bookings",
+    "explore": "Explore"
+  },
+  "home": {
+    "morning": "Good morning, {{name}}",
+    "afternoon": "Good afternoon, {{name}}",
+    "evening": "Good evening, {{name}}",
+    "changeArea": "Change location or ward",
+    "notifications": "Notifications",
+    "account": "Account",
+    "search": "Search sports, venues",
+    "bookBySport": "Book by sport",
+    "upcoming": "Upcoming",
+    "viewAll": "View all",
+    "noVenues": "No venues listed here yet. Change your location to see others.",
+    "offers": "Offers",
+    "offerTitle": "10% off your first 3 bookings",
+    "offerBody": "Use code PLAY10 at checkout",
+    "shortTT": "T. Tennis",
+    "sportCount_one": "{{count}} sport",
+    "sportCount_other": "{{count}} sports",
+    "yourSports": "Your sports",
+    "events": "Tournaments and events",
+    "venueCount_one": "{{count}} venue",
+    "venueCount_other": "{{count}} venues",
+    "court": "Court {{n}}",
+    "inDays_one": "In {{count}} day",
+    "inDays_other": "In {{count}} days",
+    "featured": "Featured venues"
+  },
+  "venue": {
+    "perHour": "/hr",
+    "indoor": "Indoor",
+    "outdoor": "Outdoor",
+    "openTill": "Open till {{time}}",
+    "closed": "Closed now",
+    "noSlots": "No free slots",
+    "badminton_one": "{{count}} court",
+    "badminton_other": "{{count}} courts",
+    "table_tennis_one": "{{count}} table",
+    "table_tennis_other": "{{count}} tables",
+    "chess_one": "{{count}} table",
+    "chess_other": "{{count}} tables",
+    "boxing_one": "{{count}} ring",
+    "boxing_other": "{{count}} rings"
+  },
+  "sport": {
+    "found_one": "{{count}} {{sport}} venue",
+    "found_other": "{{count}} {{sport}} venues",
+    "nearest": "Nearest first",
+    "cheapest": "Lowest price",
+    "search": "Search",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "moreDates": "Show more dates",
+    "empty": "No venues for this sport here yet.",
+    "wd0": "Sun",
+    "wd1": "Mon",
+    "wd2": "Tue",
+    "wd3": "Wed",
+    "wd4": "Thu",
+    "wd5": "Fri",
+    "wd6": "Sat"
   }
 }

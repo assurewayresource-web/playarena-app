@@ -1,0 +1,467 @@
+import Feather from '@expo/vector-icons/Feather';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image } from 'expo-image';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AppText } from '@/components/AppText';
+import { SPORT_ICONS } from '@/components/SportChip';
+import { EVENTS } from '@/features/events/catalog';
+import { getLocation, getWard } from '@/features/location/catalog';
+import { SPORT_CODES, type SportCode } from '@/features/profile/types';
+import { VENUES, venuesInArea } from '@/features/venues/catalog';
+import { comingSoon } from '@/lib/comingSoon';
+import { initials, slotRange } from '@/lib/format';
+import { useProfileStore } from '@/stores/profile';
+import { useSession } from '@/stores/session';
+import { colors, gutter, radius } from '@/theme/tokens';
+
+const SPORT_PHOTOS: Record<SportCode, number> = {
+  badminton: require('../../../../assets/images/venues/sports-complex-badminton.jpg'),
+  table_tennis: require('../../../../assets/images/welcome-hero.jpg'),
+  chess: require('../../../../assets/images/sports/chess.jpg'),
+  boxing: require('../../../../assets/images/sports/boxing.jpg'),
+};
+const VENUE_GAP = 12;
+// Screen 12's example booking, for demos. Never in release builds: it isn't a real booking.
+// TODO(backend): the next confirmed booking from `bookings`.
+const DEMO_BOOKING = __DEV__ ? ({ sport: 'badminton', court: 2, inDays: 3, startHour: 18, hours: 2 } as const) : null;
+
+/** Screens 12–13 — Home. */
+export default function Home() {
+  const { t, i18n } = useTranslation();
+  const ta = i18n.language === 'ta';
+  const user = useSession((s) => s.user);
+  const profile = useProfileStore((s) => (user ? s.profiles[user.uid] : undefined));
+  const { width } = useWindowDimensions();
+  const [now, setNow] = useState(() => new Date());
+  // Slots and the greeting depend on the time: refresh whenever Home comes back into view.
+  useFocusEffect(useCallback(() => setNow(new Date()), []));
+
+  if (!profile) return null; // the group layout redirects
+
+  const location = getLocation(profile.locationId);
+  const ward = getWard(profile.wardId);
+  const area = location ? (ta ? location.nameTa : location.nameEn) : '';
+  const venues = venuesInArea(profile.locationId);
+  // One featured card per sport: its top-rated venue. `venues` is nearest first and sort is stable, so ties go to the nearer.
+  const featured = SPORT_CODES.flatMap((code) => {
+    const [venue] = venues.filter((v) => v.sports.some((s) => s.code === code)).sort((a, b) => b.rating - a.rating);
+    return venue ? [{ code, venue }] : [];
+  });
+  // Cards scroll sideways; leave part of the next one visible. A lone card fills the row.
+  const venueWidth = featured.length > 1 ? Math.round((width - gutter * 2) * 0.82) : width - gutter * 2;
+  // Sports picked during setup, in the order chosen (§8.2 #8).
+  const mySports = profile.sports.map((code) => ({
+    code,
+    venues: venues.filter((v) => v.sports.some((s) => s.code === code)).length,
+  }));
+  // The events are made up and carry no on-screen label (owner request), so never show them in a release build.
+  const events = __DEV__ ? EVENTS.filter((e) => e.locationId === profile.locationId) : [];
+  const eventDate = (inDays: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + inDays);
+    return { day: d.getDate(), weekday: t(`sport.wd${d.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6}`) };
+  };
+
+  const hour = now.getHours();
+  const greeting = hour < 12 ? 'home.morning' : hour < 17 ? 'home.afternoon' : 'home.evening';
+  const firstName = profile.fullName.trim().split(/\s+/)[0];
+  const bookingDate = (inDays: number) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + inDays);
+    const month = d.toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { month: 'short' });
+    return `${eventDate(inDays).weekday}, ${d.getDate()} ${month}`;
+  };
+  const openSport = (code: SportCode) => router.push({ pathname: '/sport/[code]', params: { code } });
+
+  return (
+    <SafeAreaView edges={['top']} style={styles.safe}>
+      <View style={styles.header}>
+        <Pressable
+          onPress={() => router.push({ pathname: '/location', params: { from: 'home' } })}
+          accessibilityRole="button"
+          accessibilityLabel={t('home.changeArea')}
+          style={styles.place}
+        >
+          <View style={styles.squareButton}>
+            <Feather name="map-pin" size={20} color={colors.primary} />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="body" color={colors.muted} numberOfLines={1}>
+              {area}
+            </AppText>
+            <View style={styles.inline}>
+              <AppText variant="heading" weight="bold">
+                {ward ? t('ward.name', { n: ward.number }) : ''}
+              </AppText>
+              <Feather name="chevron-down" size={18} color={colors.ink} />
+            </View>
+          </View>
+        </Pressable>
+        <Pressable
+          onPress={comingSoon}
+          accessibilityRole="button"
+          accessibilityLabel={t('home.notifications')}
+          style={styles.squareButton}
+        >
+          <Feather name="bell" size={20} color={colors.ink} />
+        </Pressable>
+        <Pressable
+          onPress={() => router.push('/account')}
+          accessibilityRole="button"
+          accessibilityLabel={t('home.account')}
+          style={styles.avatar}
+        >
+          <AppText variant="heading" weight="bold" color={colors.primary}>
+            {initials(profile.fullName)}
+          </AppText>
+        </Pressable>
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <AppText variant="sheetTitle" accessibilityRole="header">
+          {t(greeting, { name: firstName })}
+        </AppText>
+
+        <Pressable
+          onPress={() => router.push('/explore')}
+          accessibilityRole="search"
+          accessibilityLabel={t('home.search')}
+          style={styles.search}
+        >
+          <Feather name="search" size={20} color={colors.muted2} />
+          <AppText variant="bodyLg" color={colors.muted2} style={styles.flex}>
+            {t('home.search')}
+          </AppText>
+          <Feather name="sliders" size={20} color={colors.ink} />
+        </Pressable>
+
+        <SectionTitle title={t('home.bookBySport')} />
+        <View style={styles.tiles}>
+          {SPORT_CODES.map((code) => (
+              <Pressable
+                key={code}
+                onPress={() => openSport(code)}
+                accessibilityRole="button"
+                accessibilityLabel={t(`sports.${code}`)}
+                style={({ pressed }) => [styles.tile, pressed && { backgroundColor: colors.bg3 }]}
+              >
+                <View style={styles.iconTile}>
+                  <MaterialCommunityIcons name={SPORT_ICONS[code]} size={26} color={colors.primary} />
+                </View>
+                <AppText variant="body" weight="bold" align="center" numberOfLines={2} style={styles.tileName}>
+                  {code === 'table_tennis' ? t('home.shortTT') : t(`sports.${code}`)}
+                </AppText>
+              </Pressable>
+          ))}
+        </View>
+
+        {/* The whole section appears only when something is booked. Real bookings arrive with screens 19–24. */}
+        {DEMO_BOOKING ? (
+          <>
+            <SectionTitle title={t('home.upcoming')} action={t('home.viewAll')} onAction={() => router.push('/bookings')} />
+            <Pressable onPress={comingSoon} accessibilityRole="button" style={styles.booking}>
+              <View style={styles.bookingIcon}>
+                <MaterialCommunityIcons name={SPORT_ICONS[DEMO_BOOKING.sport]} size={28} color={colors.white} />
+              </View>
+              <View style={styles.flex}>
+                <AppText variant="heading" weight="bold">
+                  {t(`sports.${DEMO_BOOKING.sport}`)} · {t('home.court', { n: DEMO_BOOKING.court })}
+                </AppText>
+                <AppText variant="body" color={colors.muted}>
+                  {bookingDate(DEMO_BOOKING.inDays)} · {slotRange(DEMO_BOOKING.startHour, DEMO_BOOKING.hours)}
+                </AppText>
+              </View>
+              <View style={styles.inDays}>
+                <AppText variant="caption" weight="semibold" color={colors.primary}>
+                  {t('home.inDays', { count: DEMO_BOOKING.inDays })}
+                </AppText>
+              </View>
+            </Pressable>
+          </>
+        ) : null}
+
+        <SectionTitle title={t('home.featured')} />
+        {featured.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <AppText variant="body" color={colors.muted} align="center">
+              {t('home.noVenues')}
+            </AppText>
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={venueWidth + VENUE_GAP}
+            decelerationRate="fast"
+            style={styles.venueScroll}
+            contentContainerStyle={styles.venueList}
+          >
+            {featured.map(({ code, venue }) => (
+              <Pressable
+                key={code}
+                onPress={() => openSport(code)}
+                accessibilityRole="button"
+                accessibilityLabel={`${t(`sports.${code}`)}. ${ta ? venue.nameTa : venue.nameEn}`}
+                style={[styles.venueCard, { width: venueWidth }]}
+              >
+                <Image source={SPORT_PHOTOS[code]} style={styles.cover} contentFit="cover" />
+                <View style={styles.venueRow}>
+                  <View style={styles.flex}>
+                    <AppText variant="heading" weight="bold" numberOfLines={1}>
+                      {t(`sports.${code}`)}
+                    </AppText>
+                    <AppText variant="body" color={colors.muted} numberOfLines={2}>
+                      {ta ? venue.nameTa : venue.nameEn} · {`${venue.distanceKm}\u00A0km`}
+                    </AppText>
+                  </View>
+                  <MaterialCommunityIcons name="star" size={18} color={colors.accent} />
+                  <AppText variant="body" weight="bold">
+                    {venue.rating}
+                  </AppText>
+                </View>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+
+        <SectionTitle title={t('home.yourSports')} />
+        <View style={styles.sportGrid}>
+          {mySports.map(({ code, venues: count }) => (
+            <Pressable
+              key={code}
+              onPress={() => openSport(code)}
+              accessibilityRole="button"
+              accessibilityLabel={`${t(`sports.${code}`)}. ${t('home.venueCount', { count })}`}
+              style={styles.sportCard}
+            >
+              <Image source={SPORT_PHOTOS[code]} style={StyleSheet.absoluteFill} contentFit="cover" />
+              <View style={styles.sportLabel}>
+                <AppText variant="heading" weight="bold" color={colors.white} numberOfLines={1}>
+                  {t(`sports.${code}`)}
+                </AppText>
+                <AppText variant="caption" color={colors.white}>
+                  {t('home.venueCount', { count })}
+                </AppText>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+
+        {events.length > 0 ? (
+          <>
+            <SectionTitle title={t('home.events')} />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.venueScroll}
+              contentContainerStyle={styles.venueList}
+            >
+              {events.map((e) => {
+                const date = eventDate(e.inDays);
+                const venue = VENUES.find((v) => v.id === e.venueId);
+                return (
+                  <Pressable key={e.id} onPress={comingSoon} accessibilityRole="button" style={styles.event}>
+                    <View style={styles.eventPhoto}>
+                      <Image source={e.image} style={StyleSheet.absoluteFill} contentFit="cover" />
+                      <View style={styles.dateTile}>
+                        <AppText variant="heading" weight="bold" color={colors.primary}>
+                          {date.day}
+                        </AppText>
+                        <AppText variant="caption" color={colors.primary}>
+                          {date.weekday}
+                        </AppText>
+                      </View>
+                    </View>
+                    <View style={styles.eventBody}>
+                      <AppText variant="heading" weight="bold" numberOfLines={2}>
+                        {ta ? e.titleTa : e.titleEn}
+                      </AppText>
+                      <AppText variant="body" color={colors.muted} numberOfLines={1}>
+                        {venue ? (ta ? venue.nameTa : venue.nameEn) : ''}
+                      </AppText>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        ) : null}
+
+        <SectionTitle title={t('home.offers')} />
+        <Pressable onPress={comingSoon} accessibilityRole="button" style={styles.offer}>
+          <View style={styles.offerIcon}>
+            <MaterialCommunityIcons name="percent-circle-outline" size={28} color={colors.primary} />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="heading" weight="bold">
+              {t('home.offerTitle')}
+            </AppText>
+            <AppText variant="body" weight="medium" color={colors.primary}>
+              {t('home.offerBody')}
+            </AppText>
+          </View>
+          <Feather name="chevron-right" size={22} color={colors.primary} />
+        </Pressable>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function SectionTitle({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
+  return (
+    <View style={styles.sectionRow}>
+      <AppText variant="heading" weight="bold" accessibilityRole="header" style={styles.sectionTitle}>
+        {title}
+      </AppText>
+      {action ? (
+        <Pressable onPress={onAction} accessibilityRole="button" hitSlop={10}>
+          <AppText variant="body" weight="bold" color={colors.primary}>
+            {action}
+          </AppText>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: gutter,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.line,
+  },
+  place: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  squareButton: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primary50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  content: { paddingHorizontal: gutter, paddingTop: 16, paddingBottom: 28 },
+  search: {
+    height: 56,
+    marginTop: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.line2,
+    backgroundColor: colors.bg3,
+  },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', marginTop: 24, marginBottom: 12, gap: 12 },
+  sectionTitle: { flex: 1 },
+  tiles: { flexDirection: 'row', gap: 10 },
+  tile: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 2,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  iconTile: {
+    width: 48,
+    height: 48,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tileName: { marginTop: 10, fontSize: 13 },
+  emptyCard: { padding: 18, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line },
+  // Bleeds to the screen edges so cards slide under the page margin.
+  venueScroll: { marginHorizontal: -gutter },
+  booking: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  bookingIcon: {
+    width: 54,
+    height: 54,
+    borderRadius: radius.lg,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inDays: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.primary200,
+    backgroundColor: colors.primary50,
+  },
+  venueList: { gap: VENUE_GAP, paddingHorizontal: gutter },
+  venueCard: { borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  cover: { width: '100%', height: 130 },
+  venueRow: { flexDirection: 'row', alignItems: 'center', gap: 4, padding: 14 },
+  sportGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: VENUE_GAP },
+  sportCard: {
+    flexBasis: '45%',
+    flexGrow: 1,
+    height: 130,
+    justifyContent: 'flex-end',
+    borderRadius: radius.xl,
+    overflow: 'hidden',
+    backgroundColor: colors.ink,
+  },
+  sportLabel: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.scrim },
+  event: { width: 240, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  eventPhoto: { height: 120, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 10 },
+  eventBody: { gap: 4, padding: 14 },
+  dateTile: {
+    minWidth: 52,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    borderRadius: radius.md,
+    backgroundColor: colors.white,
+  },
+  offer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.primary200,
+    backgroundColor: colors.primary50,
+  },
+  offerIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.lg,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

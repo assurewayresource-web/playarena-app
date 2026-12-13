@@ -54,6 +54,22 @@ const config: ExpoConfig = {
     'expo-font',
     'expo-localization',
     [
+      'expo-location',
+      {
+        // Android/iOS show this when asking for location (screen 9, "Use my current location").
+        locationWhenInUsePermission:
+          'PlayArena uses your location only while the app is open, to find the nearest venues.',
+      },
+    ],
+    [
+      'expo-notifications',
+      {
+        // Status-bar icon on Android must be white-on-transparent: reuse the monochrome emblem.
+        icon: './assets/android-icon-monochrome.png',
+        color: '#1D4ED8',
+      },
+    ],
+    [
       'expo-splash-screen',
       {
         // Matches the JS splash (screen 1) so there's no visual jump when it takes over.

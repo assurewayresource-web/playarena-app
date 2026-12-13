@@ -24,6 +24,16 @@ export type Profile = {
   /** Ordered as chosen; shown first on Home (§8.2 #8). */
   sports: SportCode[];
   language: Language;
+  /** Set on screen 9 / 10 (profiles.location_id, ward_id in §7). */
+  locationId: string | null;
+  wardId: string | null;
+  /** Result of screen 11. `null` = not asked yet. */
+  notifications: NotificationChoice | null;
 };
+
+export type NotificationChoice = 'allowed' | 'denied' | 'skipped';
+
+/** What screens 6–8 collect; location, ward and notifications are added by screens 9–11. */
+export type ProfileCore = Omit<Profile, 'locationId' | 'wardId' | 'notifications'>;
 
 export type ProfileDraft = Partial<Profile> & { uid: string };

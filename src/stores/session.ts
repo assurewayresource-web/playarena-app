@@ -18,11 +18,11 @@ export const useSession = create<SessionState>()((set) => ({
   setPendingPhone: (pendingPhone) => set({ pendingPhone }),
 }));
 
-let unsubscribe: (() => void) | undefined;
-
-/** Call once from the root layout. Idempotent (fast refresh safe). */
+/**
+ * Call from the root layout's effect and return the result as its cleanup.
+ * No "already started" guard: Android can recreate the activity while the JS runtime lives on, and a
+ * guard left over from the old root would stop the new one subscribing (sign-in then never navigates).
+ */
 export function startSessionListener() {
-  if (unsubscribe) return unsubscribe;
-  unsubscribe = auth.onUserChanged((user) => useSession.setState({ user, ready: true }));
-  return unsubscribe;
+  return auth.onUserChanged((user) => useSession.setState({ user, ready: true }));
 }

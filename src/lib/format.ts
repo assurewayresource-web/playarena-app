@@ -80,3 +80,20 @@ export function initials(name: string): string {
   const last = words.length > 1 ? (Array.from(words[words.length - 1])[0] ?? '') : '';
   return (first + last).toUpperCase();
 }
+
+/* ---------- Hourly slots (§14) ---------- */
+
+const hour12 = (h: number) => ((h + 11) % 12) + 1;
+const meridiem = (h: number) => (h % 24 < 12 ? 'AM' : 'PM');
+
+/** 22 → "10 PM" */
+export function formatHour(hour: number): string {
+  return `${hour12(hour % 24)} ${meridiem(hour)}`;
+}
+
+/** (9,1) → "9 – 10 AM", (11,1) → "11 AM – 12 PM", (12,1) → "12 – 1 PM", (18,2) → "6 – 8 PM" */
+export function slotRange(startHour: number, hours = 1): string {
+  const end = startHour + hours;
+  const startSuffix = meridiem(startHour) === meridiem(end) ? '' : ` ${meridiem(startHour)}`;
+  return `${hour12(startHour % 24)}${startSuffix} – ${formatHour(end)}`;
+}
