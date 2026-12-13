@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { SPORT_ICONS } from '@/components/SportChip';
 import { EVENTS } from '@/features/events/catalog';
-import { getLocation, getWard } from '@/features/location/catalog';
+import { CITY, getLocation } from '@/features/location/catalog';
 import { SPORT_CODES, type SportCode } from '@/features/profile/types';
 import { VENUES, venuesInArea } from '@/features/venues/catalog';
 import { comingSoon } from '@/lib/comingSoon';
@@ -46,7 +46,6 @@ export default function Home() {
   if (!profile) return null; // the group layout redirects
 
   const location = getLocation(profile.locationId);
-  const ward = getWard(profile.wardId);
   const area = location ? (ta ? location.nameTa : location.nameEn) : '';
   const venues = venuesInArea(profile.locationId);
   // One featured card per sport: its top-rated venue. `venues` is nearest first and sort is stable, so ties go to the nearer.
@@ -95,11 +94,11 @@ export default function Home() {
           </View>
           <View style={styles.flex}>
             <AppText variant="body" color={colors.muted} numberOfLines={1}>
-              {area}
+              {ta ? CITY.ta : CITY.en}
             </AppText>
             <View style={styles.inline}>
-              <AppText variant="heading" weight="bold">
-                {ward ? t('ward.name', { n: ward.number }) : ''}
+              <AppText variant="heading" weight="bold" numberOfLines={1}>
+                {area}
               </AppText>
               <Feather name="chevron-down" size={18} color={colors.ink} />
             </View>
@@ -131,7 +130,7 @@ export default function Home() {
         </AppText>
 
         <Pressable
-          onPress={() => router.push('/explore')}
+          onPress={() => router.push({ pathname: '/explore', params: { focus: '1' } })}
           accessibilityRole="search"
           accessibilityLabel={t('home.search')}
           style={styles.search}

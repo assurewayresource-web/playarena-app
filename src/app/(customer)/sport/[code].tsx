@@ -8,16 +8,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { IconButton } from '@/components/IconButton';
 import { VenueCard } from '@/components/VenueCard';
-import { getLocation, getWard } from '@/features/location/catalog';
+import { CITY, getLocation } from '@/features/location/catalog';
 import { SPORT_CODES, type SportCode } from '@/features/profile/types';
-import { openSlots, venuesInArea } from '@/features/venues/catalog';
-import { comingSoon } from '@/lib/comingSoon';
+import { ADVANCE_DAYS, dayFrom, freeHoursOn } from '@/features/venues/availability';
+import { venuesInArea } from '@/features/venues/catalog';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
 import { colors, gutter, radius } from '@/theme/tokens';
 
 const SHORT_STRIP = 4;
-const ADVANCE_DAYS = 14; // booking window (§6)
 
 /** Screen 14 — venues for one sport in the chosen area. */
 export default function SportVenues() {
@@ -35,7 +34,6 @@ export default function SportVenues() {
   const sportCode = code as SportCode;
 
   const location = getLocation(profile.locationId);
-  const ward = getWard(profile.wardId);
   const area = location ? (i18n.language === 'ta' ? location.nameTa : location.nameEn) : '';
   const sportName = t(`sports.${sportCode}`);
 
@@ -60,7 +58,7 @@ export default function SportVenues() {
               {sportName}
             </AppText>
             <AppText variant="body" color={colors.muted} align="center">
-              {ward ? t('ward.name', { n: ward.number }) : ''} · {area}
+              {area} · {i18n.language === 'ta' ? CITY.ta : CITY.en}
             </AppText>
           </View>
           <Pressable
@@ -122,10 +120,15 @@ export default function SportVenues() {
                 key={venue.id}
                 venue={venue}
                 sport={sport}
-                slots={openSlots(sport.freeHours, day === 0, now)}
-                openNow={now.getHours() < venue.closes}
-                onPress={comingSoon}
-                onPressSlot={comingSoon}
+                slots={freeHoursOn(venue, sport, dayFrom(now, day), now)}
+                openNow={now.getHours() >= venue.opens && now.getHours() < venue.closes}
+                onPress={() => router.push({ pathname: '/venue/[id]', params: { id: venue.id, sport: sportCode } })}
+                onPressSlot={(hour) =>
+                  router.push({
+                    pathname: '/book/[venueId]',
+                    params: { venueId: venue.id, sport: sportCode, day: String(day), hour: String(hour) },
+                  })
+                }
               />
             ))}
           </>

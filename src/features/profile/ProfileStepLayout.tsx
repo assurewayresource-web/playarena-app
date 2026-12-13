@@ -8,14 +8,16 @@ import { IconButton } from '@/components/IconButton';
 import { colors, gutter } from '@/theme/tokens';
 
 type Props = {
-  step: 1 | 2 | 3;
+  step: 1 | 2;
   onBack: () => void;
   children: ReactNode;
   /** Sticky bottom area (Continue / Finish), separated by a hairline as in screens 6–8. */
   footer: ReactNode;
 };
 
-/** Shared chrome for "Create profile" steps 1–3: back button, title, step label, 3-segment progress. */
+const STEPS = 2;
+
+/** Shared chrome for the two "Create profile" steps: back button, title, step label, progress segments. */
 export function ProfileStepLayout({ step, onBack, children, footer }: Props) {
   const { t } = useTranslation();
   return (
@@ -27,16 +29,16 @@ export function ProfileStepLayout({ step, onBack, children, footer }: Props) {
             {t('profile.title')}
           </AppText>
           <AppText variant="body" color={colors.muted} align="center">
-            {t('profile.step', { n: step })}
+            {t('profile.step', { n: step, total: STEPS })}
           </AppText>
         </View>
       </View>
       <View
         style={styles.progress}
         accessibilityRole="progressbar"
-        accessibilityValue={{ min: 0, max: 3, now: step }}
+        accessibilityValue={{ min: 0, max: STEPS, now: step }}
       >
-        {[1, 2, 3].map((i) => (
+        {Array.from({ length: STEPS }, (_, i) => i + 1).map((i) => (
           <View key={i} style={[styles.segment, i <= step && styles.segmentDone]} />
         ))}
       </View>

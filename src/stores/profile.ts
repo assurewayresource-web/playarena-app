@@ -2,11 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { isOpenWard } from '@/features/location/catalog';
+import { isOpenLocation } from '@/features/location/catalog';
 import type { NotificationChoice, Profile, ProfileCore, ProfileDraft } from '@/features/profile/types';
 
 type ProfileState = {
-  /** In-progress answers for screens 6–8; survives an app restart mid-onboarding. */
+  /** In-progress Create profile answers (steps 1–2); survives an app restart mid-onboarding. */
   draft: ProfileDraft | null;
   /**
    * Profiles by Firebase UID.
@@ -14,12 +14,11 @@ type ProfileState = {
    */
   profiles: Record<string, Profile>;
   updateDraft: (uid: string, patch: Partial<Profile>) => void;
-  /** Saves screens 6–8, keeping any location/ward/notification answers already stored. */
+  /** Saves the Create profile steps, keeping any location/notification answers already stored. */
   completeProfile: (uid: string, core: ProfileCore) => void;
-  /** Back from screen 9: reload the saved answers into the draft so steps 6–8 can be edited again. */
+  /** Back from Location: reload the saved answers into the draft so the profile steps can be edited again. */
   reopenProfile: (uid: string) => void;
   setLocation: (uid: string, locationId: string) => void;
-  setWard: (uid: string, wardId: string) => void;
   setNotifications: (uid: string, choice: NotificationChoice) => void;
 };
 
@@ -40,7 +39,6 @@ export const useProfileStore = create<ProfileState>()(
           const profile: Profile = {
             ...core,
             locationId: prev?.locationId ?? null,
-            wardId: prev?.wardId ?? null,
             notifications: prev?.notifications ?? null,
           };
           return { profiles: { ...s.profiles, [uid]: profile }, draft: null };
@@ -52,15 +50,7 @@ export const useProfileStore = create<ProfileState>()(
       setLocation: (uid, locationId) =>
         set((s) => {
           const p = s.profiles[uid];
-          if (!p) return s;
-          // A different area invalidates the old ward.
-          const wardId = p.locationId === locationId ? p.wardId : null;
-          return { profiles: { ...s.profiles, [uid]: { ...p, locationId, wardId } } };
-        }),
-      setWard: (uid, wardId) =>
-        set((s) => {
-          const p = s.profiles[uid];
-          return p ? { profiles: { ...s.profiles, [uid]: { ...p, wardId } } } : s;
+          return p ? { profiles: { ...s.profiles, [uid]: { ...p, locationId } } } : s;
         }),
       setNotifications: (uid, notifications) =>
         set((s) => {
@@ -70,14 +60,18 @@ export const useProfileStore = create<ProfileState>()(
     }),
     {
       name: 'playarena.profile',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => AsyncStorage),
-      // v1 profiles (screens 6–8 only) gain the new fields as "not answered yet".
+      // v1 profiles gain location/notifications as "not answered yet"; v3 drops the removed fields
+      // (ward, skill level, play times) from profiles and any in-progress draft.
       migrate: (persisted) => {
-        const state = persisted as { draft: ProfileDraft | null; profiles: Record<string, Profile> };
+        type Stored = Profile & { wardId?: unknown; skillLevel?: unknown; playTimes?: unknown };
+        const strip = <T extends Partial<Stored>>({ wardId: _w, skillLevel: _s, playTimes: _p, ...rest }: T) => rest;
+        const state = persisted as { draft: (ProfileDraft & Partial<Stored>) | null; profiles: Record<string, Stored> };
         for (const [uid, p] of Object.entries(state.profiles ?? {})) {
-          state.profiles[uid] = { ...p, locationId: p.locationId ?? null, wardId: p.wardId ?? null, notifications: p.notifications ?? null };
+          state.profiles[uid] = { ...strip(p), locationId: p.locationId ?? null, notifications: p.notifications ?? null };
         }
+        if (state.draft) state.draft = { ...strip(state.draft), uid: state.draft.uid };
         return state as ProfileState;
       },
     },
@@ -90,8 +84,8 @@ export type NextRoute = '/profile-1' | '/location' | '/notifications' | '/home';
 export function routeForUser(uid: string): NextRoute {
   const p = useProfileStore.getState().profiles[uid];
   if (!p) return '/profile-1';
-  // A ward saved before it was closed for selection has to be chosen again.
-  if (!p.locationId || !isOpenWard(p.wardId)) return '/location';
+  // An area saved before it was closed for selection has to be chosen again.
+  if (!isOpenLocation(p.locationId)) return '/location';
   if (!p.notifications) return '/notifications';
   return '/home';
 }

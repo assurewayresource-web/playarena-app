@@ -19,7 +19,7 @@ import { colors, radius } from '@/theme/tokens';
 const tEn = i18n.getFixedT('en');
 const tTa = i18n.getFixedT('ta');
 
-/** Screen 8 — Create profile, step 3 of 3. Sports are shown with both English and Tamil names (§8.2 #8). */
+/** Screen 8 — Create profile, step 2 of 2. Sports are shown with both English and Tamil names (§8.2 #8). */
 export default function SportsYouPlay() {
   const { t, i18n: active } = useTranslation();
   const user = useSession((s) => s.user);
@@ -43,8 +43,6 @@ export default function SportsYouPlay() {
       email: draft.email ?? null,
       dob: draft.dob,
       gender: draft.gender ?? null,
-      skillLevel: draft.skillLevel ?? null,
-      playTimes: draft.playTimes ?? [],
       sports: selected,
       language: language ?? (active.language as Language),
     });
@@ -55,8 +53,8 @@ export default function SportsYouPlay() {
 
   return (
     <ProfileStepLayout
-      step={3}
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile-2'))}
+      step={2}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/profile-1'))}
       footer={<Button label={t('profile.finish')} onPress={onFinish} disabled={selected.length === 0} />}
     >
       <AppText variant="sheetTitle" accessibilityRole="header">

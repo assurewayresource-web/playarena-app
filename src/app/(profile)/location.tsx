@@ -123,15 +123,19 @@ export default function SelectLocation() {
 
   const onBack = () => {
     if (from === 'home') return router.back();
-    // Back reopens the saved profile answers so steps 6–8 can be edited again.
+    // Back reopens the saved profile answers so the Create profile steps can be edited again.
     reopenProfile(user.uid);
     if (router.canGoBack()) router.back();
     else router.replace('/sports');
   };
 
+  // No ward step (owner decision, 13 Dec 2026): the area is the last place choice.
   const onNext = () => {
     setLocation(user.uid, selected);
-    router.push({ pathname: '/ward', params: { from } });
+    // Changing area from Home returns there; first-time setup continues to notifications.
+    if (from === 'home') router.back();
+    else if (profile.notifications) router.replace('/home');
+    else router.replace('/notifications');
   };
 
   return (

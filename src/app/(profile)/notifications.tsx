@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import { AndroidImportance, requestPermissionsAsync, setNotificationChannelAsync } from 'expo-notifications';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -12,6 +12,14 @@ import type { NotificationChoice } from '@/features/profile/types';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
 import { colors, radius } from '@/theme/tokens';
+
+type NotificationsModule = typeof import('expo-notifications');
+
+/**
+ * expo-notifications is required lazily: it loads expo-application, whose native module isn't in Expo Go,
+ * so a top-level import crashes the whole (profile) group there. Dev/release builds include it.
+ */
+const inExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 
 /** Screen 11 — Notification permission (the last onboarding step). */
 export default function NotificationPermission() {
@@ -32,6 +40,10 @@ export default function NotificationPermission() {
     setBusy(true);
     let choice: NotificationChoice = 'denied';
     try {
+      if (inExpoGo) throw new Error('expo-notifications is not available in Expo Go');
+      const { AndroidImportance, requestPermissionsAsync, setNotificationChannelAsync } =
+        // eslint-disable-next-line @typescript-eslint/no-require-imports -- intentional lazy native import (see above)
+        require('expo-notifications') as NotificationsModule;
       // Android 8+ needs a channel before the Android 13+ permission prompt can appear.
       if (Platform.OS === 'android') {
         await setNotificationChannelAsync('default', { name: 'PlayArena', importance: AndroidImportance.DEFAULT });
