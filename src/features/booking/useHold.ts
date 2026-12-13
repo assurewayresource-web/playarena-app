@@ -1,4 +1,8 @@
 import type { TFunction } from 'i18next';
+import { router, useIsFocused } from 'expo-router';
+import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Alert } from 'react-native';
 
 import { useNow } from '@/lib/useNow';
 import { HOLD_MINUTES, useBooking } from '@/stores/booking';
@@ -10,6 +14,22 @@ export function useHoldSeconds(): number | null {
   if (expiresAt === null) return null;
   // `now` may be up to a tick old right after a hold is placed: clamp so it never reads above 10:00.
   return Math.min(HOLD_MINUTES * 60, Math.max(0, Math.ceil((expiresAt - now.getTime()) / 1000)));
+}
+
+/**
+ * §5.2 step 9: an expired hold frees the slots. The screen in front says so and drops `screens` routes,
+ * back to the slot picker. Screens underneath stay quiet.
+ */
+export function useHoldExpiry(holdSeconds: number | null, screens: number) {
+  const { t } = useTranslation();
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused || holdSeconds !== 0) return;
+    useBooking.getState().release();
+    Alert.alert(t('book.holdExpiredTitle'), t('book.holdExpiredBody', { minutes: HOLD_MINUTES }), [
+      { text: t('common.continue'), onPress: () => router.dismiss(screens) },
+    ]);
+  }, [focused, holdSeconds, screens, t]);
 }
 
 /** "Sat, 12 Dec" (Tamil weekday + month in Tamil). */

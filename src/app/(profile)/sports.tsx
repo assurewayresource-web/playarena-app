@@ -1,23 +1,18 @@
-import Feather from '@expo/vector-icons/Feather';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { SPORT_ICONS } from '@/components/SportChip';
 import { ProfileStepLayout } from '@/features/profile/ProfileStepLayout';
-import { SPORT_CODES, type SportCode } from '@/features/profile/types';
-import i18n, { type Language } from '@/i18n';
+import { SportPicker } from '@/features/profile/SportPicker';
+import type { SportCode } from '@/features/profile/types';
+import type { Language } from '@/i18n';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
 import { useSettings } from '@/stores/settings';
-import { colors, radius } from '@/theme/tokens';
-
-const tEn = i18n.getFixedT('en');
-const tTa = i18n.getFixedT('ta');
+import { colors } from '@/theme/tokens';
 
 /** Screen 8 — Create profile, step 2 of 2. Sports are shown with both English and Tamil names (§8.2 #8). */
 export default function SportsYouPlay() {
@@ -31,9 +26,6 @@ export default function SportsYouPlay() {
 
   if (!user) return <Redirect href="/welcome" />;
   if (!draft?.fullName || !draft.dob) return <Redirect href="/profile-1" />;
-
-  const toggle = (code: SportCode) =>
-    setSelected((cur) => (cur.includes(code) ? cur.filter((c) => c !== code) : [...cur, code]));
 
   const onFinish = () => {
     if (selected.length === 0 || !draft.fullName || !draft.dob) return;
@@ -49,8 +41,6 @@ export default function SportsYouPlay() {
     router.push('/location');
   };
 
-  const tamilFirst = active.language === 'ta';
-
   return (
     <ProfileStepLayout
       step={2}
@@ -65,40 +55,7 @@ export default function SportsYouPlay() {
       </AppText>
 
       <View style={styles.list}>
-        {SPORT_CODES.map((code) => {
-          const isSelected = selected.includes(code);
-          const en = tEn(`sports.${code}`);
-          const ta = tTa(`sports.${code}`);
-          return (
-            <Pressable
-              key={code}
-              onPress={() => toggle(code)}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: isSelected }}
-              accessibilityLabel={`${en}, ${ta}`}
-              style={[styles.card, isSelected && styles.cardSelected]}
-            >
-              <View style={[styles.iconTile, isSelected && styles.iconTileSelected]}>
-                <MaterialCommunityIcons
-                  name={SPORT_ICONS[code]}
-                  size={28}
-                  color={isSelected ? colors.white : colors.primary}
-                />
-              </View>
-              <View style={styles.names}>
-                <AppText variant="heading" weight="semibold">
-                  {tamilFirst ? ta : en}
-                </AppText>
-                <AppText variant="body" color={colors.muted}>
-                  {tamilFirst ? en : ta}
-                </AppText>
-              </View>
-              <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
-                {isSelected ? <Feather name="check" size={18} color={colors.white} /> : null}
-              </View>
-            </Pressable>
-          );
-        })}
+        <SportPicker selected={selected} onChange={setSelected} />
       </View>
     </ProfileStepLayout>
   );
@@ -106,37 +63,5 @@ export default function SportsYouPlay() {
 
 const styles = StyleSheet.create({
   subtitle: { marginTop: 6 },
-  list: { marginTop: 22, gap: 12 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    minHeight: 80,
-    padding: 12,
-    borderRadius: radius.xl,
-    borderWidth: 1.5,
-    borderColor: colors.line,
-  },
-  cardSelected: { borderColor: colors.primary, backgroundColor: colors.primary50 },
-  iconTile: {
-    width: 54,
-    height: 54,
-    borderRadius: radius.lg,
-    backgroundColor: colors.primary50,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconTileSelected: { backgroundColor: colors.ink },
-  names: { flex: 1, gap: 2 },
-  checkbox: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: colors.line2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.white,
-  },
-  checkboxSelected: { borderColor: colors.primary, backgroundColor: colors.primary },
+  list: { marginTop: 22 },
 });

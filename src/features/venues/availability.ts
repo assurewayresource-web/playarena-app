@@ -1,4 +1,5 @@
 import type { SportCode } from '@/features/profile/types';
+import { isBookedByPlayer } from '@/stores/bookings';
 import { venueHours, type Venue, type VenueSport } from './catalog';
 
 /**
@@ -51,6 +52,7 @@ const isPast = (date: Date, hour: number, now: Date) =>
 /** State of one court-hour. `court` is 0-based. */
 export function slotState(venue: Venue, code: SportCode, court: number, date: Date, hour: number, now: Date): SlotState {
   if (isPast(date, hour, now)) return 'past';
+  if (isBookedByPlayer(venue.id, code, court, dateKey(date), hour)) return 'booked';
   const booked = hash(`${venue.id}|${code}|${court}|${dateKey(date)}|${hour}`) % 100 < 38;
   return booked ? 'booked' : 'free';
 }

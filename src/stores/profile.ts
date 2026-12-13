@@ -20,6 +20,10 @@ type ProfileState = {
   reopenProfile: (uid: string) => void;
   setLocation: (uid: string, locationId: string) => void;
   setNotifications: (uid: string, choice: NotificationChoice) => void;
+  /** Edits from Account. */
+  updateProfile: (uid: string, patch: Partial<ProfileCore>) => void;
+  /** Account deletion. */
+  removeProfile: (uid: string) => void;
 };
 
 export const useProfileStore = create<ProfileState>()(
@@ -51,6 +55,16 @@ export const useProfileStore = create<ProfileState>()(
         set((s) => {
           const p = s.profiles[uid];
           return p ? { profiles: { ...s.profiles, [uid]: { ...p, locationId } } } : s;
+        }),
+      updateProfile: (uid, patch) =>
+        set((s) => {
+          const p = s.profiles[uid];
+          return p ? { profiles: { ...s.profiles, [uid]: { ...p, ...patch } } } : s;
+        }),
+      removeProfile: (uid) =>
+        set((s) => {
+          const { [uid]: _gone, ...profiles } = s.profiles;
+          return { profiles, draft: s.draft?.uid === uid ? null : s.draft };
         }),
       setNotifications: (uid, notifications) =>
         set((s) => {

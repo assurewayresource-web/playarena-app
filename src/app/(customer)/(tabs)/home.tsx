@@ -3,18 +3,21 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { SPORT_ICONS } from '@/components/SportChip';
+import { slotStart } from '@/features/booking/cancellation';
+import { bookingStatus, daysUntil, describeBooking, inDaysLabel } from '@/features/booking/view';
 import { EVENTS } from '@/features/events/catalog';
+import { useFeed } from '@/features/notifications/useFeed';
 import { CITY, getLocation } from '@/features/location/catalog';
 import { SPORT_CODES, type SportCode } from '@/features/profile/types';
 import { VENUES, venuesInArea } from '@/features/venues/catalog';
-import { comingSoon } from '@/lib/comingSoon';
-import { initials, slotRange } from '@/lib/format';
+import { initials } from '@/lib/format';
+import { useBookings } from '@/stores/bookings';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
 import { colors, gutter, radius } from '@/theme/tokens';
@@ -26,11 +29,6 @@ const SPORT_PHOTOS: Record<SportCode, number> = {
   boxing: require('../../../../assets/images/sports/boxing.jpg'),
 };
 const VENUE_GAP = 12;
-// Demo "Upcoming" booking at the first venue on the Badminton page. Never in release builds, since the
-// user hasn't booked anything. TODO(backend): the user's next confirmed booking.
-const DEMO_BOOKING = __DEV__
-  ? ({ sport: 'badminton', venueId: 'ambattur-sports-complex', inDays: 3, startHour: 18, hours: 2 } as const)
-  : null;
 
 /** Screens 12–13 — Home. */
 export default function Home() {
@@ -38,6 +36,8 @@ export default function Home() {
   const ta = i18n.language === 'ta';
   const user = useSession((s) => s.user);
   const profile = useProfileStore((s) => (user ? s.profiles[user.uid] : undefined));
+  const bookings = useBookings((s) => (user ? s.byUid[user.uid] : undefined));
+  const { unread } = useFeed(new Date());
   const { width } = useWindowDimensions();
   const [now, setNow] = useState(() => new Date());
   // Slots and the greeting depend on the time: refresh whenever Home comes back into view.
@@ -70,14 +70,11 @@ export default function Home() {
   const hour = now.getHours();
   const greeting = hour < 12 ? 'home.morning' : hour < 17 ? 'home.afternoon' : 'home.evening';
   const firstName = profile.fullName.trim().split(/\s+/)[0];
-  const shortDate = (inDays: number) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + inDays);
-    const month = d.toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { month: 'short' });
-    return `${eventDate(inDays).weekday}, ${d.getDate()} ${month}`;
-  };
-  const bookingVenue = VENUES.find((v) => v.id === DEMO_BOOKING?.venueId);
-  // Only show it where that venue is.
-  const upcoming = venues.some((v) => v.id === bookingVenue?.id) ? DEMO_BOOKING : null;
+  // The next booking still to be played.
+  const [upcoming] = (bookings ?? [])
+    .filter((x) => bookingStatus(x, now) === 'upcoming')
+    .sort((x, y) => slotStart(x.date, x.startHour).getTime() - slotStart(y.date, y.startHour).getTime());
+  const next = upcoming ? describeBooking(upcoming, t, ta) : null;
   const openSport = (code: SportCode) => router.push({ pathname: '/sport/[code]', params: { code } });
 
   return (
@@ -105,12 +102,13 @@ export default function Home() {
           </View>
         </Pressable>
         <Pressable
-          onPress={comingSoon}
+          onPress={() => router.push('/account/notifications')}
           accessibilityRole="button"
           accessibilityLabel={t('home.notifications')}
           style={styles.squareButton}
         >
           <Feather name="bell" size={20} color={colors.ink} />
+          {unread.size > 0 ? <View style={styles.unread} /> : null}
         </Pressable>
         <Pressable
           onPress={() => router.push('/account')}
@@ -162,25 +160,29 @@ export default function Home() {
           ))}
         </View>
 
-        {/* The whole section appears only when something is booked. Real bookings arrive with screens 19–24. */}
-        {upcoming ? (
+        {/* The whole section appears only when something is booked. */}
+        {upcoming && next ? (
           <>
             <SectionTitle title={t('home.upcoming')} action={t('home.viewAll')} onAction={() => router.push('/bookings')} />
-            <Pressable onPress={comingSoon} accessibilityRole="button" style={styles.booking}>
+            <Pressable
+              onPress={() => router.push({ pathname: '/booking/[id]', params: { id: upcoming.id } })}
+              accessibilityRole="button"
+              style={styles.booking}
+            >
               <View style={styles.bookingIcon}>
                 <MaterialCommunityIcons name={SPORT_ICONS[upcoming.sport]} size={24} color={colors.white} />
               </View>
               <View style={styles.flex}>
                 <AppText variant="heading" weight="bold" numberOfLines={1} style={styles.bookingTitle}>
-                  {bookingVenue ? (ta ? bookingVenue.nameTa : bookingVenue.nameEn) : ''}
+                  {next.venueName}
                 </AppText>
                 <AppText variant="caption" color={colors.muted} numberOfLines={1} style={styles.bookingSub}>
-                  {shortDate(upcoming.inDays)} · {slotRange(upcoming.startHour, upcoming.hours)}
+                  {next.date} · {next.range}
                 </AppText>
               </View>
               <View style={styles.inDays}>
                 <AppText variant="caption" weight="semibold" color={colors.primary}>
-                  {t('home.inDays', { count: upcoming.inDays })}
+                  {inDaysLabel(daysUntil(upcoming, now), t)}
                 </AppText>
               </View>
             </Pressable>
@@ -267,7 +269,12 @@ export default function Home() {
                 const date = eventDate(e.inDays);
                 const venue = VENUES.find((v) => v.id === e.venueId);
                 return (
-                  <Pressable key={e.id} onPress={comingSoon} accessibilityRole="button" style={styles.event}>
+                  <Pressable
+                    key={e.id}
+                    onPress={() => Alert.alert(ta ? e.titleTa : e.titleEn, t('home.eventBody'))}
+                    accessibilityRole="button"
+                    style={styles.event}
+                  >
                     <View style={styles.eventPhoto}>
                       <Image source={e.image} style={StyleSheet.absoluteFill} contentFit="cover" />
                       <View style={styles.dateTile}>
@@ -295,7 +302,7 @@ export default function Home() {
         ) : null}
 
         <SectionTitle title={t('home.offers')} />
-        <Pressable onPress={comingSoon} accessibilityRole="button" style={styles.offer}>
+        <Pressable onPress={() => Alert.alert(t('home.offerTitle'), t('home.offerHow'))} accessibilityRole="button" style={styles.offer}>
           <View style={styles.offerIcon}>
             <MaterialCommunityIcons name="percent-circle-outline" size={28} color={colors.primary} />
           </View>
@@ -354,6 +361,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  unread: { position: 'absolute', top: 10, right: 11, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.error },
   avatar: {
     width: 44,
     height: 44,

@@ -1,7 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Redirect, router } from 'expo-router';
-import { useEffect } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,11 +10,13 @@ import { BookingHeader } from '@/components/BookingHeader';
 import { Button } from '@/components/Button';
 import { SPORT_ICONS } from '@/components/SportChip';
 import { GST_PERCENT, formatRupees, quote } from '@/features/booking/pricing';
-import { parseDateKey, shortDate, useHoldSeconds } from '@/features/booking/useHold';
+import { parseDateKey, shortDate, useHoldExpiry, useHoldSeconds } from '@/features/booking/useHold';
+import { MAX_HOURS_PER_DAY } from '@/features/venues/availability';
 import { getVenue, getVenueSport } from '@/features/venues/catalog';
-import { comingSoon } from '@/lib/comingSoon';
 import { slotRange } from '@/lib/format';
-import { HOLD_MINUTES, useBooking } from '@/stores/booking';
+import { useBooking } from '@/stores/booking';
+import { useBookings } from '@/stores/bookings';
+import { useSession } from '@/stores/session';
 import { colors, gutter, radius } from '@/theme/tokens';
 
 /** Screen 20 — Review booking. */
@@ -28,17 +29,10 @@ export default function ReviewBooking() {
   const setPlayers = useBooking((s) => s.setPlayers);
   const toggleEquipment = useBooking((s) => s.toggleEquipment);
   const dropHour = useBooking((s) => s.dropHour);
-  const release = useBooking((s) => s.release);
+  const uid = useSession((s) => s.user?.uid);
   const holdSeconds = useHoldSeconds();
 
-  // §5.2 step 9: an expired hold frees the slots; send the user back to pick again.
-  useEffect(() => {
-    if (holdSeconds !== 0) return;
-    release();
-    Alert.alert(t('book.holdExpiredTitle'), t('book.holdExpiredBody', { minutes: HOLD_MINUTES }), [
-      { text: t('common.continue'), onPress: () => router.back() },
-    ]);
-  }, [holdSeconds, release, t]);
+  useHoldExpiry(holdSeconds, 1);
 
   const venue = getVenue(hold?.venueId);
   const sport = getVenueSport(venue, hold?.sport);
@@ -57,6 +51,18 @@ export default function ReviewBooking() {
     .filter((e) => rented[e.id])
     .map((e) => ({ unitPrice: e.price, qty: e.perPlayer ? players : 1 }));
   const q = quote(sport.price, hold.hours, lines);
+
+  // §6: at most 3 hours per player per day, counting bookings already made.
+  const proceed = () => {
+    const booked = (uid ? (useBookings.getState().byUid[uid] ?? []) : [])
+      .filter((b) => b.status === 'confirmed' && b.date === hold.date)
+      .reduce((sum, b) => sum + b.hours, 0);
+    if (booked + hold.hours > MAX_HOURS_PER_DAY) {
+      Alert.alert(t('book.maxHoursTitle', { count: MAX_HOURS_PER_DAY }), t('book.dayLimitBody', { count: booked }));
+      return;
+    }
+    router.push('/book/pay');
+  };
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
@@ -184,8 +190,7 @@ export default function ReviewBooking() {
       </ScrollView>
 
       <View style={styles.bottomBar}>
-        {/* Screen 21 (Payment) is next. TODO(backend): create-order with the hold id; the server prices it (§5.2 step 5). */}
-        <Button label={t('book.proceed')} onPress={comingSoon} />
+        <Button label={t('book.proceed')} onPress={proceed} />
       </View>
     </SafeAreaView>
   );

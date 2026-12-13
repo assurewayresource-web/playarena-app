@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Linking, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Trans, useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
@@ -15,6 +15,7 @@ import { Screen } from '@/components/Screen';
 import { useAfterSignIn } from '@/features/auth/useAfterSignIn';
 import { auth, AuthError, type AuthErrorCode } from '@/lib/auth';
 import { INDIAN_MOBILE, toE164 } from '@/lib/format';
+import { openPage } from '@/lib/links';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
 
@@ -23,8 +24,6 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
-const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL ?? 'https://playarena.in/terms';
-const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? 'https://playarena.in/privacy';
 
 const errorCode = (e: unknown): AuthErrorCode => (e instanceof AuthError ? e.code : 'generic');
 
@@ -148,10 +147,10 @@ export default function SignIn() {
             i18nKey="signIn.legal"
             components={{
               terms: (
-                <AppText variant="body" weight="bold" accessibilityRole="link" onPress={() => Linking.openURL(TERMS_URL)} />
+                <AppText variant="body" weight="bold" accessibilityRole="link" onPress={() => openPage('terms')} />
               ),
               privacy: (
-                <AppText variant="body" weight="bold" accessibilityRole="link" onPress={() => Linking.openURL(PRIVACY_URL)} />
+                <AppText variant="body" weight="bold" accessibilityRole="link" onPress={() => openPage('privacy')} />
               ),
             }}
           />
