@@ -185,7 +185,6 @@
     "events": "Tournaments and events",
     "venueCount_one": "{{count}} venue",
     "venueCount_other": "{{count}} venues",
-    "court": "Court {{n}}",
     "inDays_one": "In {{count}} day",
     "inDays_other": "In {{count}} days",
     "featured": "Featured venues"

@@ -26,9 +26,11 @@ const SPORT_PHOTOS: Record<SportCode, number> = {
   boxing: require('../../../../assets/images/sports/boxing.jpg'),
 };
 const VENUE_GAP = 12;
-// Screen 12's example booking, for demos. Never in release builds: it isn't a real booking.
-// TODO(backend): the next confirmed booking from `bookings`.
-const DEMO_BOOKING = __DEV__ ? ({ sport: 'badminton', court: 2, inDays: 3, startHour: 18, hours: 2 } as const) : null;
+// Demo "Upcoming" booking at the first venue on the Badminton page. Never in release builds, since the
+// user hasn't booked anything. TODO(backend): the user's next confirmed booking.
+const DEMO_BOOKING = __DEV__
+  ? ({ sport: 'badminton', venueId: 'ambattur-sports-complex', inDays: 3, startHour: 18, hours: 2 } as const)
+  : null;
 
 /** Screens 12–13 — Home. */
 export default function Home() {
@@ -69,11 +71,14 @@ export default function Home() {
   const hour = now.getHours();
   const greeting = hour < 12 ? 'home.morning' : hour < 17 ? 'home.afternoon' : 'home.evening';
   const firstName = profile.fullName.trim().split(/\s+/)[0];
-  const bookingDate = (inDays: number) => {
+  const shortDate = (inDays: number) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + inDays);
     const month = d.toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { month: 'short' });
     return `${eventDate(inDays).weekday}, ${d.getDate()} ${month}`;
   };
+  const bookingVenue = VENUES.find((v) => v.id === DEMO_BOOKING?.venueId);
+  // Only show it where that venue is.
+  const upcoming = venues.some((v) => v.id === bookingVenue?.id) ? DEMO_BOOKING : null;
   const openSport = (code: SportCode) => router.push({ pathname: '/sport/[code]', params: { code } });
 
   return (
@@ -159,24 +164,24 @@ export default function Home() {
         </View>
 
         {/* The whole section appears only when something is booked. Real bookings arrive with screens 19–24. */}
-        {DEMO_BOOKING ? (
+        {upcoming ? (
           <>
             <SectionTitle title={t('home.upcoming')} action={t('home.viewAll')} onAction={() => router.push('/bookings')} />
             <Pressable onPress={comingSoon} accessibilityRole="button" style={styles.booking}>
               <View style={styles.bookingIcon}>
-                <MaterialCommunityIcons name={SPORT_ICONS[DEMO_BOOKING.sport]} size={28} color={colors.white} />
+                <MaterialCommunityIcons name={SPORT_ICONS[upcoming.sport]} size={24} color={colors.white} />
               </View>
               <View style={styles.flex}>
-                <AppText variant="heading" weight="bold">
-                  {t(`sports.${DEMO_BOOKING.sport}`)} · {t('home.court', { n: DEMO_BOOKING.court })}
+                <AppText variant="heading" weight="bold" numberOfLines={1} style={styles.bookingTitle}>
+                  {bookingVenue ? (ta ? bookingVenue.nameTa : bookingVenue.nameEn) : ''}
                 </AppText>
-                <AppText variant="body" color={colors.muted}>
-                  {bookingDate(DEMO_BOOKING.inDays)} · {slotRange(DEMO_BOOKING.startHour, DEMO_BOOKING.hours)}
+                <AppText variant="caption" color={colors.muted} numberOfLines={1} style={styles.bookingSub}>
+                  {shortDate(upcoming.inDays)} · {slotRange(upcoming.startHour, upcoming.hours)}
                 </AppText>
               </View>
               <View style={styles.inDays}>
                 <AppText variant="caption" weight="semibold" color={colors.primary}>
-                  {t('home.inDays', { count: DEMO_BOOKING.inDays })}
+                  {t('home.inDays', { count: upcoming.inDays })}
                 </AppText>
               </View>
             </Pressable>
@@ -398,22 +403,25 @@ const styles = StyleSheet.create({
   booking: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    padding: 14,
+    gap: 10,
+    padding: 12,
     borderRadius: radius.xl,
     borderWidth: 1,
     borderColor: colors.line,
   },
+  // Smaller type so the event name and venue each stay on one line.
+  bookingTitle: { fontSize: 14 },
+  bookingSub: { fontSize: 11 },
   bookingIcon: {
-    width: 54,
-    height: 54,
+    width: 44,
+    height: 44,
     borderRadius: radius.lg,
     backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
   inDays: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: radius.pill,
     borderWidth: 1,

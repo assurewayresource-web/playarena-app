@@ -185,7 +185,6 @@
     "events": "போட்டிகள் மற்றும் நிகழ்வுகள்",
     "venueCount_one": "{{count}} மைதானம்",
     "venueCount_other": "{{count}} மைதானங்கள்",
-    "court": "கோர்ட் {{n}}",
     "inDays_one": "{{count}} நாளில்",
     "inDays_other": "{{count}} நாட்களில்",
     "featured": "சிறப்பு மைதானங்கள்"

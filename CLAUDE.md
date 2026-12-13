@@ -18,7 +18,7 @@ Expo rules for this repo: see `AGENTS.md` (Expo SDK 58 — check versioned docs 
 
 ## Built so far
 Screens 1–11: Splash, Welcome, Choose language, Sign in, Verify (`src/app/(onboarding)`); Create profile steps 1–3, location, ward, notification permission (`src/app/(profile)`). Screens 12–14: Home and sport page (`src/app/(customer)`); Bookings, Explore and Account are placeholders.
-- Owner changes from the mock: no prices on Home sport tiles, Home venue row is titled "Featured venues" and scrolls sideways (no Map link; one card per sport, its top-rated venue), "Available today" replaced by "Your sports" and "Upcoming" hidden entirely when nothing is booked (demo booking in dev builds), made-up "Tournaments and events" (dev builds only, no on-screen label), no sample banners on screen 11.
+- Owner changes from the mock: no prices on Home sport tiles, Home venue row is titled "Featured venues" and scrolls sideways (no Map link; one card per sport, its top-rated venue), "Available today" replaced by "Your sports" and "Upcoming" hidden entirely when nothing is booked (demo badminton booking in dev builds), made-up "Tournaments and events" (dev builds only, no on-screen label), no sample banners on screen 11.
 - Only Ambattur and Ward 89 are selectable (`isOpenLocation` / `isOpenWard`); others are listed as "Soon".
 - Venues and free slots are sample data (`src/features/venues/catalog.ts`).
 - Location/ward lists are sample data (`src/features/location/catalog.ts`) until Supabase exists; ward numbers outside Ambattur are made up.
