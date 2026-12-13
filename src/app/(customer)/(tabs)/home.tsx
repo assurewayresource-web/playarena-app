@@ -218,8 +218,8 @@ export default function Home() {
                     <AppText variant="heading" weight="bold" numberOfLines={1}>
                       {t(`sports.${code}`)}
                     </AppText>
-                    <AppText variant="body" color={colors.muted} numberOfLines={2}>
-                      {ta ? venue.nameTa : venue.nameEn} · {`${venue.distanceKm}\u00A0km`}
+                    <AppText variant="body" color={colors.muted} numberOfLines={1}>
+                      {ta ? venue.nameTa : venue.nameEn}
                     </AppText>
                   </View>
                   <MaterialCommunityIcons name="star" size={18} color={colors.accent} />
