@@ -1,0 +1,116 @@
+{
+  "common": {
+    "continue": "Continue",
+    "close": "Close",
+    "back": "Go back",
+    "signOut": "Sign out"
+  },
+  "brand": {
+    "govTa": "தமிழ்நாடு அரசு",
+    "govEn": "GOVERNMENT OF TAMIL NADU",
+    "location": "Ambattur",
+    "city": "Chennai",
+    "tagline": "Book sports courts by the hour"
+  },
+  "sports": {
+    "badminton": "Badminton",
+    "table_tennis": "Table Tennis",
+    "chess": "Chess",
+    "boxing": "Boxing"
+  },
+  "welcome": {
+    "liveBadge": "Live slot availability",
+    "title": "Book sports courts near you in seconds",
+    "subtitle": "Hourly slots from 9 AM to 10 PM. Pay securely, cancel anytime with clear refunds.",
+    "getStarted": "Get started",
+    "haveAccount": "I already have an account",
+    "changeLanguage": "Change language, current: {{language}}"
+  },
+  "language": {
+    "title": "Choose language",
+    "subtitle": "மொழியைத் தேர்ந்தெடுக்கவும்",
+    "en": "English",
+    "enNative": "English",
+    "ta": "Tamil",
+    "taNative": "தமிழ்"
+  },
+  "signIn": {
+    "title": "Sign in or create an account",
+    "subtitle": "Enter your mobile number. We'll send you a one-time code.",
+    "mobileLabel": "Mobile number",
+    "mobilePlaceholder": "98765 43210",
+    "sendCode": "Send code",
+    "or": "or",
+    "google": "Continue with Google",
+    "legal": "By continuing, you agree to the <terms>Terms</terms> and <privacy>Privacy Policy</privacy>.",
+    "invalidMobile": "Enter a valid 10-digit mobile number."
+  },
+  "verify": {
+    "title": "Enter verification code",
+    "sentTo": "We sent a 6-digit code to <b>{{phone}}</b>.",
+    "change": "Change",
+    "detecting": "Detecting code automatically",
+    "resendIn": "Resend in <b>{{time}}</b>",
+    "resend": "Resend code",
+    "resent": "We sent you a new code.",
+    "verify": "Verify",
+    "digit": "Verification code, digit {{n}} of 6",
+    "codeField": "Verification code"
+  },
+  "errors": {
+    "invalidPhone": "This mobile number isn't valid. Check it and try again.",
+    "invalidCode": "That code is incorrect. Check the SMS and try again.",
+    "codeExpired": "This code has expired. Tap Resend code to get a new one.",
+    "tooManyRequests": "Too many attempts. Please wait a while and try again.",
+    "network": "No internet connection. Check your network and try again.",
+    "playServices": "Google Play services is not available on this device.",
+    "generic": "Something went wrong. Please try again."
+  },
+  "next": {
+    "title": "Profile saved",
+    "body": "Location & ward (screens 9–10) is the next build step."
+  },
+  "profile": {
+    "title": "Create profile",
+    "step": "Step {{n}} of 3",
+    "fullName": "Full name",
+    "fullNamePlaceholder": "Your full name",
+    "email": "Email (optional)",
+    "emailPlaceholder": "name@example.com",
+    "emailHint": "Used to send GST invoices for your bookings.",
+    "dob": "Date of birth",
+    "dobPlaceholder": "DD / MM / YYYY",
+    "avatar": "Profile initials",
+    "gender": "Gender",
+    "male": "Male",
+    "female": "Female",
+    "undisclosed": "Prefer not to say",
+    "skill": "Skill level",
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+    "playTimes": "Usually plays",
+    "morning": "Morning",
+    "afternoon": "Afternoon",
+    "evening": "Evening",
+    "weekends": "Weekends",
+    "changeLater": "You can change this later in Account",
+    "sportsTitle": "Which sports do you play?",
+    "sportsSubtitle": "We'll show these first on your home screen.",
+    "finish": "Finish",
+    "leaveTitle": "Sign out?",
+    "leaveBody": "Your profile isn't finished. You'll need to verify your number again to continue.",
+    "leaveConfirm": "Sign out",
+    "cancel": "Cancel",
+    "errors": {
+      "nameRequired": "Enter your full name.",
+      "nameInvalid": "Use 2–60 letters. Spaces, dots and apostrophes are fine.",
+      "emailInvalid": "Enter a valid email address, or leave it empty.",
+      "dobRequired": "Enter your date of birth.",
+      "dobInvalid": "Enter a real date as DD / MM / YYYY.",
+      "dobFuture": "Date of birth can't be in the future.",
+      "dobRange": "Check the year — age must be between 5 and 100.",
+      "sportsRequired": "Pick at least one sport."
+    }
+  }
+}
