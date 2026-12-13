@@ -635,5 +635,11 @@
     "extend_a": "Book the next hour in the app if it's still free. You can book up to 3 hours a day.",
     "arrive_q": "How early should I arrive?",
     "arrive_a": "Please arrive 10 minutes early and show your ticket or Booking ID at the desk."
+  },
+  "downloads": {
+    "savedTitle": "Saved to Downloads",
+    "savedBody": "{{name}} is in your Downloads folder.",
+    "share": "Share",
+    "ok": "OK"
   }
 }

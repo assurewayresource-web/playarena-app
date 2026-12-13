@@ -4,6 +4,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Alert, Linking } from 'react-native';
 
+import Downloads from '../../../modules/downloads';
 import { getVenueSport, type Venue } from '@/features/venues/catalog';
 import { formatE164 } from '@/lib/format';
 import type { Booking } from '@/stores/bookings';
@@ -17,7 +18,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 /** "+91 98765 43210" → "+91 ••••• •3210" */
 const maskMobile = (e164: string) => formatE164(e164).replace(/\d(?=(?:\s?\d){4})/g, (d, i) => (i < 3 ? d : '•'));
 
-/** §8.3: the ticket PDF (no QR). Opens the system sheet so it can be saved or sent. */
+/** §8.3: the ticket PDF (no QR), saved to Downloads. */
 export async function downloadTicket(
   b: Booking,
   customer: { name: string; phone: string | null },
@@ -59,18 +60,51 @@ export async function downloadTicket(
 <p style="margin-top:24px;font-weight:bold">${esc(t('ticket.arrive'))}</p>
 <p style="color:#667085;font-size:13px">${esc(t('ticket.policy'))}</p>
 </body></html>`;
-    await sharePdf(html, `PlayArena-${b.id}`);
-  } catch {
+    await savePdf(html, `PlayArena-${b.id}`, t);
+  } catch (e) {
+    console.warn('PDF failed', e);
     Alert.alert(t('ticket.failedTitle'), t('errors.generic'));
   }
 }
 
-/** Renders the HTML to a PDF with a readable file name and opens the system sheet. */
-async function sharePdf(html: string, name: string) {
-  const { uri } = await Print.printToFileAsync({ html });
-  const file = new File(uri);
-  await file.move(new File(Paths.cache, `${name}.pdf`), { overwrite: true });
-  await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: `${name}.pdf` });
+/**
+ * Renders the HTML to a PDF and saves it to the phone's Downloads folder. Where the app can't do that (Expo Go,
+ * iOS, Android 9 and older, or the save failing) it opens the system sheet instead.
+ */
+async function savePdf(html: string, name: string, t: TFunction) {
+  const { uri, base64 } = await Print.printToFileAsync({ html, base64: true });
+  const share = () =>
+    Sharing.shareAsync(namedCopy(name, base64) ?? uri, { mimeType: 'application/pdf', dialogTitle: `${name}.pdf` });
+
+  let saved: string | null = null;
+  try {
+    saved = (await Downloads?.save(uri, `${name}.pdf`, 'application/pdf')) ?? null;
+  } catch (e) {
+    console.warn('Could not save to Downloads', e);
+  }
+  if (!saved) return share();
+
+  Alert.alert(t('downloads.savedTitle'), t('downloads.savedBody', { name: saved }), [
+    { text: t('downloads.share'), onPress: () => void share().catch((e) => console.warn('Share failed', e)) },
+    { text: t('downloads.ok') },
+  ]);
+}
+
+/**
+ * Writes the PDF into the app's own cache under `name`. The print folder is not moved or read, because Expo Go
+ * doesn't let an app touch files outside its sandbox. null if that fails; the unnamed original is shared instead.
+ */
+function namedCopy(name: string, base64: string | undefined): string | null {
+  if (!base64) return null;
+  try {
+    const file = new File(Paths.cache, `${name}.pdf`);
+    file.create({ overwrite: true });
+    file.write(base64, { encoding: 'base64' });
+    return file.uri;
+  } catch (e) {
+    console.warn('Could not name the PDF', e);
+    return null;
+  }
 }
 
 const rupees2 = (paise: number) => `${paise < 0 ? '−' : ''}₹${(Math.abs(paise) / 100).toFixed(2)}`;
@@ -115,8 +149,9 @@ export async function downloadReceipt(b: Booking, customerName: string, t: TFunc
       .join('')}</table>
 <p style="color:#667085;font-size:12px;margin-top:24px">${esc(t('receipt.note'))}</p>
 </body></html>`;
-    await sharePdf(html, `PlayArena-receipt-${b.id}`);
-  } catch {
+    await savePdf(html, `PlayArena-receipt-${b.id}`, t);
+  } catch (e) {
+    console.warn('PDF failed', e);
     Alert.alert(t('receipt.failedTitle'), t('errors.generic'));
   }
 }

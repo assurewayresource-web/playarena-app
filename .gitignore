@@ -44,3 +44,6 @@ yarn-error.*
 .env
 google-services.json
 GoogleService-Info.plist
+
+# build output of local native modules
+/modules/*/android/build/
