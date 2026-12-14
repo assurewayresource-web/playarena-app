@@ -426,8 +426,6 @@
     "cancelled": "Cancelled",
     "confirmed": "Confirmed",
     "filter": "Filter bookings",
-    "viewDetails": "View details",
-    "ticket": "Ticket",
     "empty_upcoming": "No upcoming bookings",
     "empty_completed": "No completed games yet",
     "empty_cancelled": "No cancelled bookings",

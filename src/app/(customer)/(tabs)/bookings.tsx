@@ -11,7 +11,6 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { SPORT_ICONS } from '@/components/SportChip';
 import { slotStart } from '@/features/booking/cancellation';
-import { downloadTicket } from '@/features/booking/ticket';
 import { bookingStatus, daysUntil, describeBooking, inDaysLabel, type BookingStatus } from '@/features/booking/view';
 import { getLocation } from '@/features/location/catalog';
 import { SPORT_CODES, type SportCode } from '@/features/profile/types';
@@ -159,17 +158,6 @@ export default function Bookings() {
                     />
                   )
                 ) : null}
-                {next ? (
-                  <View style={styles.buttons}>
-                    <Button variant="outline" label={t('bookings.viewDetails')} onPress={open} style={styles.button} />
-                    <Button
-                      label={t('bookings.ticket')}
-                      icon={<Feather name="download" size={18} color={colors.white} />}
-                      onPress={() => void downloadTicket(b, { name: profile.fullName, phone: user?.phoneNumber ?? null }, t, ta)}
-                      style={styles.button}
-                    />
-                  </View>
-                ) : null}
               </Pressable>
             );
           })}
@@ -244,8 +232,6 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.bg2 },
   badgeNext: { backgroundColor: colors.primary50 },
   venue: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
-  buttons: { flexDirection: 'row', gap: 12, marginTop: 14 },
-  button: { flex: 1 },
   rate: { marginTop: 14 },
   rated: { marginTop: 10 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter, paddingTop: 12 },
