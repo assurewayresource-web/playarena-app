@@ -2,12 +2,13 @@ import Feather from '@expo/vector-icons/Feather';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View, type TextInputInstance } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 
 import { AppText } from '@/components/AppText';
 import { TextField } from '@/components/TextField';
+import { DobSheet } from '@/features/profile/DobSheet';
 import type { Gender } from '@/features/profile/types';
 import { formatDobDigits, initials, isoToDobDigits, parseDob } from '@/lib/format';
 import { colors, radius } from '@/theme/tokens';
@@ -59,6 +60,7 @@ export function ProfileFields({ form }: { form: ReturnType<typeof useProfileForm
   const { control, gender, setGender } = form;
   const emailRef = useRef<TextInputInstance>(null);
   const dobRef = useRef<TextInputInstance>(null);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const fullName = useWatch({ control, name: 'fullName' });
   const err = (key?: string) => (key ? t(key as ErrorKey) : undefined);
   const userInitials = initials(fullName);
@@ -122,29 +124,57 @@ export function ProfileFields({ form }: { form: ReturnType<typeof useProfileForm
         <Controller
           control={control}
           name="dobDigits"
-          render={({ field, fieldState }) => (
-            <TextField
-              ref={dobRef}
-              label={t('profile.dob')}
-              placeholder={t('profile.dobPlaceholder')}
-              value={formatDobDigits(field.value)}
-              onChangeText={(text) => {
-                let digits = text.replace(/\D/g, '').slice(0, 8);
-                // Backspacing over a " / " separator removes no digit — drop the preceding digit instead.
-                if (text.length < formatDobDigits(field.value).length && digits === field.value) {
-                  digits = digits.slice(0, -1);
-                }
-                field.onChange(digits);
-              }}
-              onBlur={field.onBlur}
-              error={err(fieldState.error?.message)}
-              keyboardType="number-pad"
-              autoComplete="birthdate-full"
-              maxLength={14}
-              returnKeyType="done"
-              right={<Feather name="calendar" size={22} color={colors.muted} />}
-            />
-          )}
+          render={({ field, fieldState }) => {
+            const typed = parseDob(field.value);
+            return (
+              <>
+                <TextField
+                  ref={dobRef}
+                  label={t('profile.dob')}
+                  placeholder={t('profile.dobPlaceholder')}
+                  value={formatDobDigits(field.value)}
+                  onChangeText={(text) => {
+                    let digits = text.replace(/\D/g, '').slice(0, 8);
+                    // Backspacing over a " / " separator removes no digit — drop the preceding digit instead.
+                    if (text.length < formatDobDigits(field.value).length && digits === field.value) {
+                      digits = digits.slice(0, -1);
+                    }
+                    field.onChange(digits);
+                  }}
+                  onBlur={field.onBlur}
+                  error={err(fieldState.error?.message)}
+                  keyboardType="number-pad"
+                  autoComplete="birthdate-full"
+                  maxLength={14}
+                  returnKeyType="done"
+                  right={
+                    <Pressable
+                      onPress={() => {
+                        Keyboard.dismiss();
+                        setCalendarOpen(true);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('profile.openCalendar')}
+                      hitSlop={12}
+                    >
+                      <Feather name="calendar" size={22} color={colors.primary} />
+                    </Pressable>
+                  }
+                />
+                {calendarOpen ? (
+                  <DobSheet
+                    value={'iso' in typed ? typed.iso : null}
+                    onSelect={(iso) => {
+                      field.onChange(isoToDobDigits(iso));
+                      field.onBlur();
+                      setCalendarOpen(false);
+                    }}
+                    onClose={() => setCalendarOpen(false)}
+                  />
+                ) : null}
+              </>
+            );
+          }}
         />
       </View>
 

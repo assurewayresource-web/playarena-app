@@ -15,7 +15,6 @@ import {
   dateKey,
   dayFrom,
   dayPart,
-  freeUnits,
   slotState,
   type DayPart,
 } from '@/features/venues/availability';
@@ -254,7 +253,6 @@ function SlotPicker({
                 {partHours.map((h) => {
                   const state = slotState(venue, sport.code, court, date, h, now);
                   const selected = !!selection && h >= selection.start && h < selection.start + selection.hours;
-                  const lastOne = state === 'free' && sport.units > 1 && freeUnits(venue, sport, date, h, now) === 1;
                   return (
                     <SlotCell
                       key={h}
@@ -269,11 +267,8 @@ function SlotPicker({
                             ? t('book.booked')
                             : selected
                               ? t('book.selected')
-                              : lastOne
-                                ? t('book.oneLeft')
-                                : `₹${sport.price}`
+                              : `₹${sport.price}`
                       }
-                      warn={lastOne && !selected}
                       onPress={() => toggle(h)}
                     />
                   );
@@ -311,7 +306,6 @@ function SlotCell({
   sub,
   state,
   selected,
-  warn,
   onPress,
 }: {
   width: number;
@@ -319,7 +313,6 @@ function SlotCell({
   sub: string;
   state: 'free' | 'booked' | 'past';
   selected: boolean;
-  warn: boolean;
   onPress: () => void;
 }) {
   const free = state === 'free';
@@ -350,7 +343,7 @@ function SlotCell({
       >
         {label}
       </AppText>
-      <AppText variant="caption" weight={warn ? 'semibold' : 'regular'} color={selected ? colors.white : warn ? colors.warning : free ? colors.muted : colors.muted2}>
+      <AppText variant="caption" color={selected ? colors.white : free ? colors.muted : colors.muted2}>
         {sub}
       </AppText>
     </Pressable>
