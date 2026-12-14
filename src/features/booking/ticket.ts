@@ -173,5 +173,8 @@ export function addToCalendar(b: Booking, t: TFunction, ta: boolean) {
 }
 
 export function openDirections(venue: Venue) {
-  void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`);
+  const destination = venue.listed
+    ? encodeURIComponent(`${venue.nameEn}, ${venue.addressEn}`)
+    : `${venue.lat},${venue.lng}`;
+  void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${destination}`);
 }

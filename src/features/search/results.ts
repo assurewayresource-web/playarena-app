@@ -9,7 +9,7 @@ export function dayOffsetFor(when: When, now: Date): number {
   return when === 'today' ? 0 : when === 'tomorrow' ? 1 : weekendOffset(now);
 }
 
-/** Venue × sport pairs in the user's area that match the query and filters, nearest first (screen 16). */
+/** Venue × sport pairs in the user's area that match the query and filters, top rated first (screen 16). */
 export function searchVenues(
   locationId: string | null | undefined,
   filters: SearchFilters,
@@ -41,5 +41,5 @@ export function searchVenues(
           slots: freeHoursOn(venue, sport, date, now).filter((h) => filters.part === 'any' || dayPart(h) === filters.part),
         })),
     )
-    .sort((a, b) => (sortByPrice ? a.sport.price - b.sport.price : 0) || a.venue.distanceKm - b.venue.distanceKm);
+    .sort((a, b) => (sortByPrice ? a.sport.price - b.sport.price : 0) || (b.venue.rating ?? 0) - (a.venue.rating ?? 0));
 }

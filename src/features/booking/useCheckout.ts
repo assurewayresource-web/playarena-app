@@ -1,5 +1,5 @@
 import { useBooking } from '@/stores/booking';
-import { DEMO_IDS, useBookings } from '@/stores/bookings';
+import { isDemo, useBookings } from '@/stores/bookings';
 import { useSession } from '@/stores/session';
 import { getVenue, getVenueSport } from '@/features/venues/catalog';
 import { appliedCoupon, discountFor, type CouponContext } from './coupons';
@@ -14,7 +14,7 @@ export function useCheckout() {
   const choice = useBooking((s) => s.coupon);
   const method = useBooking((s) => s.method);
   const uid = useSession((s) => s.user?.uid);
-  const previousBookings = useBookings((s) => (uid ? (s.byUid[uid] ?? []).filter((b) => b.status === 'confirmed' && !DEMO_IDS.includes(b.id)).length : 0));
+  const previousBookings = useBookings((s) => (uid ? (s.byUid[uid] ?? []).filter((b) => b.status === 'confirmed' && !isDemo(b.id)).length : 0));
 
   const venue = getVenue(hold?.venueId);
   const sport = getVenueSport(venue, hold?.sport);

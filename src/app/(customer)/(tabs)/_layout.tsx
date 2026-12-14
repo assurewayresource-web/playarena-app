@@ -14,7 +14,7 @@ const Pill = ({ focused, children }: { focused: boolean; children: ReactNode }) 
   <View style={[styles.pill, focused && styles.pillActive]}>{children}</View>
 );
 
-/** Bottom tabs: Home · Bookings · Explore (§8.1 — no Account tab). */
+/** Bottom tabs: Home · Bookings (§8.1 — no Account tab). */
 export default function TabsLayout() {
   const { t, i18n } = useTranslation();
   const { bottom } = useSafeAreaInsets();
@@ -54,17 +54,9 @@ export default function TabsLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: t('tabs.explore'),
-          tabBarIcon: ({ focused, color }) => (
-            <Pill focused={focused}>
-              <Feather name="search" size={22} color={color as string} />
-            </Pill>
-          ),
-        }}
-      />
+      {/* No tab of its own: the search bar on Home opens it (owner, 14 Dec 2026). */}
+      {/* `href: null` would also block navigating to it, so only the button is hidden. */}
+      <Tabs.Screen name="explore" options={{ tabBarItemStyle: { display: 'none' } }} />
     </Tabs>
   );
 }

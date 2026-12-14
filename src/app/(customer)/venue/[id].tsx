@@ -3,7 +3,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
 import type { SportCode } from '@/features/profile/types';
 import { nextFreeHour } from '@/features/venues/availability';
+import { openDirections } from '@/features/booking/ticket';
 import { getVenue, getVenueSport, venueGallery } from '@/features/venues/catalog';
 import { formatHour, slotRange } from '@/lib/format';
 import { useDiscover } from '@/stores/discover';
@@ -55,8 +56,7 @@ export default function VenueDetails() {
       pathname: '/book/[venueId]',
       params: { venueId: venue.id, sport: sport.code, ...(court !== undefined ? { court: String(court) } : {}) },
     });
-  const directions = () =>
-    void Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`);
+  const directions = () => openDirections(venue);
   const share = () =>
     void Share.share({ message: t('venueDetail.shareMessage', { name, address, sport: sportName, price: sport.price }) });
   const heart = (
@@ -124,13 +124,14 @@ export default function VenueDetails() {
               </AppText>
             </View>
             <View style={styles.flex} />
-            <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
-            <AppText variant="body" weight="bold">
-              {venue.rating}
-            </AppText>
-            <AppText variant="body" color={colors.muted}>
-              ({venue.ratingCount})
-            </AppText>
+            {venue.rating ? (
+              <>
+                <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
+                <AppText variant="body" weight="bold">
+                  {venue.rating}
+                </AppText>
+              </>
+            ) : null}
           </View>
 
           <AppText variant="title" accessibilityRole="header" style={styles.name}>
@@ -139,7 +140,7 @@ export default function VenueDetails() {
           <View style={styles.addressRow}>
             <Feather name="map-pin" size={15} color={colors.muted} />
             <AppText variant="body" color={colors.muted} style={styles.flex}>
-              {address} · {venue.distanceKm} km
+              {address}
             </AppText>
           </View>
 
@@ -185,13 +186,15 @@ export default function VenueDetails() {
             })}
           </View>
 
-          <Section title={t('venueDetail.amenitiesTitle')}>
-            <View style={styles.wrap}>
-              {venue.amenities.map((a) => (
-                <Chip key={a} label={t(`venueDetail.amenities.${a}`)} role="text" />
-              ))}
-            </View>
-          </Section>
+          {venue.amenities.length ? (
+            <Section title={t('venueDetail.amenitiesTitle')}>
+              <View style={styles.wrap}>
+                {venue.amenities.map((a) => (
+                  <Chip key={a} label={t(`venueDetail.amenities.${a}`)} role="text" />
+                ))}
+              </View>
+            </Section>
+          ) : null}
 
           <Section title={t('venueDetail.about')}>
             <AppText variant="bodyLg" color={colors.ink2} numberOfLines={aboutOpen ? undefined : ABOUT_LINES}>

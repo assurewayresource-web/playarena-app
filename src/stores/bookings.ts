@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { expectedRefundDate, refundFor, type CancelTier, type PayMethod } from '@/features/booking/cancellation';
+import { expectedRefundDate, refundFor, type CancelTier, type PayMethod, slotStart } from '@/features/booking/cancellation';
 import type { SportCode } from '@/features/profile/types';
 
 export type Refund = {
@@ -52,6 +52,9 @@ export type Rating = { stars: number; tags: RatingTag[]; comment: string };
 
 /** Sample bookings don't count towards "first 3 bookings" offers. */
 export const DEMO_IDS = ['PA-24817', 'PA-24790'];
+/** Real bookings are numbered from 24818 up; anything lower is a sample. */
+const FIRST_REAL_SEQ = 24818;
+export const isDemo = (id: string) => Number(id.slice(3)) < FIRST_REAL_SEQ;
 
 export type NewBooking = Omit<Booking, 'id' | 'createdAt' | 'status' | 'refund' | 'rating' | 'ratePrompted'>;
 
@@ -84,7 +87,7 @@ export const useBookings = create<BookingsState>()(
   persist(
     (set, get) => ({
       byUid: {},
-      nextSeq: 24818,
+      nextSeq: FIRST_REAL_SEQ,
       seeded: {},
       seededPast: {},
       add: (uid, data) => {
@@ -176,6 +179,28 @@ export const useBookings = create<BookingsState>()(
             paid: 5900,
             coupon: null,
             createdAt: Date.now() - 2 * 86_400_000,
+          });
+        }
+        // Keep Home's "Upcoming" filled for demos: add another sample once nothing is left to play.
+        const list = get().byUid[uid] ?? [];
+        if (!list.some((b) => b.status === 'confirmed' && slotStart(b.date, b.startHour) > new Date())) {
+          const lowest = Math.min(Number(DEMO_IDS[1].slice(3)), ...list.map((b) => Number(b.id.slice(3))));
+          append({
+            ...base,
+            id: `PA-${lowest - 1}`,
+            venueId: 'feathers-badminton-academy',
+            sport: 'badminton',
+            court: 1,
+            date: dayKey(2),
+            startHour: 18,
+            hours: 1,
+            players: 2,
+            equipment: [],
+            total: 23600,
+            discount: 0,
+            paid: 23600,
+            coupon: null,
+            createdAt: Date.now(),
           });
         }
       },

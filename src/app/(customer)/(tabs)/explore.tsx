@@ -43,7 +43,7 @@ export default function Explore() {
 
   const popular = searchVenues(profile.locationId, DEFAULT_FILTERS, { words: [] }, now)
     .map((hit) => ({ ...hit, left: freeSlotCount(hit.venue, hit.sport, now, now) }))
-    .sort((a, b) => b.venue.rating - a.venue.rating || b.left - a.left)
+    .sort((a, b) => (b.venue.rating ?? 0) - (a.venue.rating ?? 0) || b.left - a.left)
     .slice(0, POPULAR);
 
   const submit = (text: string) => {

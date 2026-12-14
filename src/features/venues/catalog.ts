@@ -45,9 +45,12 @@ export type Venue = {
   addressTa: string;
   lat: number;
   lng: number;
-  distanceKm: number;
-  rating: number;
-  ratingCount: number;
+  /** For `listed` venues: a public rating from `ratingSource` (looked up 14 Dec 2026), never made up. */
+  rating?: number;
+  ratingCount?: number;
+  ratingSource?: string;
+  /** A real business taken from public listings. Its prices, units, hours and slots here are sample data. */
+  listed?: boolean;
   indoor: boolean;
   /** Opening and closing hour (24 h). Slots run opens … closes-1 (§6). */
   opens: number;
@@ -73,7 +76,148 @@ const BADMINTON_ABOUT = (courts: string) => ({
 });
 const BADMINTON_INCLUDED: IncludedItem[] = ['courtTime', 'netLighting', 'water'];
 
+type ListedInput = Pick<Venue, 'id' | 'nameEn' | 'nameTa' | 'addressEn' | 'addressTa' | 'lat' | 'lng' | 'rating' | 'ratingCount' | 'ratingSource'> & {
+  code: SportCode;
+  units: number;
+};
+
+/**
+ * PLACEHOLDER copy, amenities and rentals: written to look like a finished listing, not supplied by the venues.
+ * Owner won't share the app until real data arrives (14 Dec 2026). Replace with each venue's own details.
+ */
+const SPORT_SAMPLE: Record<
+  SportCode,
+  Pick<VenueSport, 'price' | 'maxPlayers' | 'minAge' | 'included' | 'equipment' | 'aboutEn' | 'aboutTa'> & { photo: number }
+> = {
+  badminton: {
+    price: 200,
+    maxPlayers: 4,
+    minAge: 8,
+    aboutEn: 'Indoor badminton courts with synthetic flooring and bright, even lighting, suited to casual games and regular practice. Please wear non-marking shoes; rackets and shuttles can be rented at the desk.',
+    aboutTa: 'செயற்கைத் தரையும் சீரான பிரகாசமான விளக்குகளும் கொண்ட உள்ளரங்க இறகுப்பந்துக் கோர்ட்டுகள்; பொழுதுபோக்கு ஆட்டத்துக்கும் தொடர் பயிற்சிக்கும் ஏற்றவை. தடம் பதிக்காத காலணிகள் அணியவும்; ராக்கெட்டும் இறகுப்பந்தும் மேசையில் வாடகைக்குக் கிடைக்கும்.',
+    included: ['courtTime', 'netLighting', 'water'],
+    equipment: [RACKET, SHUTTLE],
+    photo: require('../../../assets/images/sports/badminton-hall.jpg'),
+  },
+  table_tennis: {
+    price: 100,
+    maxPlayers: 4,
+    minAge: 8,
+    aboutEn: 'A dedicated table tennis hall with well-kept tables, even lighting and room to move. Good for beginners and club players alike; bats and balls can be rented.',
+    aboutTa: 'நன்கு பராமரிக்கப்படும் மேசைகள், சீரான விளக்கொளி, நகர்ந்து ஆட இடம் கொண்ட மேசைப்பந்து அரங்கம். தொடக்கநிலையினருக்கும் பயிற்சி பெற்றவர்களுக்கும் ஏற்றது; மட்டையும் பந்துகளும் வாடகைக்குக் கிடைக்கும்.',
+    included: ['tableTime', 'lighting', 'water'],
+    equipment: [BAT, BALLS],
+    photo: require('../../../assets/images/welcome-hero.jpg'),
+  },
+  chess: {
+    price: 50,
+    maxPlayers: 2,
+    minAge: 5,
+    aboutEn: 'A quiet playing room with tournament-size boards and clocks, for friendly games and serious practice. All ages from five up are welcome.',
+    aboutTa: 'நட்பு ஆட்டங்களுக்கும் தீவிரப் பயிற்சிக்கும் போட்டி அளவு பலகைகளும் கடிகாரங்களும் கொண்ட அமைதியான அறை. ஐந்து வயது முதல் அனைவரும் வரலாம்.',
+    included: ['chessSet', 'clock', 'water'],
+    equipment: [],
+    photo: require('../../../assets/images/sports/chess.jpg'),
+  },
+  boxing: {
+    price: 250,
+    maxPlayers: 2,
+    minAge: 10,
+    aboutEn: 'A training space with a padded ring, heavy bags and a warm-up area. Bring your own hand wraps; gloves can be rented at the desk.',
+    aboutTa: 'மெத்தை வளையம், கனமான பைகள், உடலைத் தயார்படுத்தும் பகுதி கொண்ட பயிற்சிக் கூடம். கைக்கட்டுகளை நீங்களே கொண்டு வாருங்கள்; கையுறைகள் மேசையில் வாடகைக்குக் கிடைக்கும்.',
+    included: ['ringTime', 'ringGear', 'water'],
+    equipment: [GLOVES],
+    photo: require('../../../assets/images/sports/boxing.jpg'),
+  },
+};
+
+/** Map positions are only street or neighbourhood level, so directions search by name and address instead. */
+function listed({ code, units, ...venue }: ListedInput): Venue {
+  const { photo, ...sport } = SPORT_SAMPLE[code];
+  return {
+    ...venue,
+    wardId: 'ward-89',
+    listed: true,
+    indoor: true,
+    opens: 9,
+    closes: 22,
+    amenities: ['drinkingWater', 'washroom', 'changingRoom'],
+    cover: photo,
+    photos: {},
+    gallery: [],
+    sports: [{ code, units, ...sport }],
+  };
+}
+
 export const VENUES: Venue[] = [
+  listed({
+    id: 'feathers-badminton-academy',
+    nameEn: 'Feathers Badminton Academy',
+    nameTa: 'ஃபெதர்ஸ் பேட்மிண்டன் அகாடமி',
+    addressEn: '2, Vadivelu Mudali Street, Venkatapuram, Ambattur, Chennai 600053',
+    addressTa: '2, வடிவேலு முதலி தெரு, வெங்கடாபுரம், அம்பத்தூர், சென்னை 600053',
+    lat: 13.1175,
+    lng: 80.153,
+    rating: 4.3,
+    ratingCount: 264,
+    ratingSource: 'Justdial',
+    code: 'badminton',
+    units: 4,
+  }),
+  listed({
+    id: 'yu-chan-badminton-academy',
+    nameEn: 'Yu-Chan Badminton Academy',
+    nameTa: 'யூ-சான் பேட்மிண்டன் அகாடமி',
+    addressEn: '1, Taluk Office Road, Ambattur, Chennai 600058',
+    addressTa: '1, தாலுகா அலுவலக சாலை, அம்பத்தூர், சென்னை 600058',
+    lat: 13.1135,
+    lng: 80.1474,
+    rating: 4.9,
+    ratingCount: 6,
+    ratingSource: 'LyfSkills',
+    code: 'badminton',
+    units: 2,
+  }),
+  listed({
+    id: 'ace-table-tennis-academy',
+    nameEn: 'ACE Table Tennis Academy',
+    nameTa: 'ஏஸ் டேபிள் டென்னிஸ் அகாடமி',
+    addressEn: '1, Shanmugapuram, Surapet, Ambattur, Chennai',
+    addressTa: '1, சண்முகபுரம், சூரப்பட்டு, அம்பத்தூர், சென்னை',
+    lat: 13.1413,
+    lng: 80.1809,
+    rating: 5,
+    ratingCount: 1,
+    ratingSource: 'Playo',
+    code: 'table_tennis',
+    units: 2,
+  }),
+  listed({
+    id: 'bloom-chess-academy',
+    nameEn: 'Bloom Chess Academy',
+    nameTa: 'ப்ளூம் செஸ் அகாடமி',
+    addressEn: '261, 2nd Avenue, Banu Nagar, Pudur, Ambattur, Chennai 600053',
+    addressTa: '261, 2வது அவென்யூ, பானு நகர், புதூர், அம்பத்தூர், சென்னை 600053',
+    lat: 13.1348,
+    lng: 80.1589,
+    rating: 4.5, // checked by the owner, 14 Dec 2026
+    code: 'chess',
+    units: 3,
+  }),
+  listed({
+    id: 'proelium-sports-studio',
+    nameEn: 'Proelium Sports Studio',
+    nameTa: 'ப்ரோலியம் ஸ்போர்ட்ஸ் ஸ்டுடியோ',
+    addressEn: '30, Vadivelu Mudali Street, Venkatapuram, Ambattur, Chennai 600053',
+    addressTa: '30, வடிவேலு முதலி தெரு, வெங்கடாபுரம், அம்பத்தூர், சென்னை 600053',
+    lat: 13.1175,
+    lng: 80.153,
+    rating: 4.8,
+    ratingCount: 15,
+    ratingSource: 'Justdial',
+    code: 'boxing',
+    units: 1,
+  }),
   {
     id: 'ambattur-sports-complex',
     wardId: 'ward-89',
@@ -83,7 +227,6 @@ export const VENUES: Venue[] = [
     addressTa: 'வார்டு 89, அம்பத்தூர், சென்னை 600053',
     lat: 13.1143,
     lng: 80.1548,
-    distanceKm: 0.6,
     rating: 4.7,
     ratingCount: 312,
     indoor: true,
@@ -153,7 +296,6 @@ export const VENUES: Venue[] = [
     addressTa: 'வார்டு 89, அம்பத்தூர், சென்னை 600053',
     lat: 13.1182,
     lng: 80.1503,
-    distanceKm: 1.1,
     rating: 4.5,
     ratingCount: 148,
     indoor: true,
@@ -185,12 +327,11 @@ export const VENUES: Venue[] = [
     addressTa: 'வார்டு 89, அம்பத்தூர், சென்னை 600053',
     lat: 13.1098,
     lng: 80.1611,
-    distanceKm: 1.8,
     rating: 4.2,
     ratingCount: 64,
     indoor: true,
     opens: 9,
-    closes: 21,
+    closes: 22,
     amenities: ['drinkingWater', 'washroom'],
     cover: require('../../../assets/images/venues/community-hall.jpg'),
     photos: {},
@@ -202,8 +343,8 @@ export const VENUES: Venue[] = [
         price: 150,
         maxPlayers: 4,
         minAge: 8,
-        aboutEn: 'One indoor court in the community hall with wooden flooring. Open till 9 PM.',
-        aboutTa: 'மரத் தரையுடன் சமுதாயக் கூடத்தில் ஒரு உள்ளரங்கக் கோர்ட். இரவு 9 மணி வரை திறந்திருக்கும்.',
+        aboutEn: 'One indoor court in the community hall with wooden flooring.',
+        aboutTa: 'மரத் தரையுடன் சமுதாயக் கூடத்தில் ஒரு உள்ளரங்கக் கோர்ட்.',
         included: BADMINTON_INCLUDED,
         equipment: [RACKET, SHUTTLE],
       },
@@ -219,9 +360,10 @@ export function getVenueSport(venue: Venue | undefined, code: string | undefined
   return venue?.sports.find((s) => s.code === code);
 }
 
-/** Venues in an area, nearest first. */
+/** Venues in an area, top rated first. */
 export function venuesInArea(locationId: string | null | undefined): Venue[] {
-  return VENUES.filter((v) => getWard(v.wardId)?.locationId === locationId).sort((a, b) => a.distanceKm - b.distanceKm);
+  // `listed` venues carry placeholder details under real names, so release builds never list them.
+  return VENUES.filter((v) => (__DEV__ || !v.listed) && getWard(v.wardId)?.locationId === locationId).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
 }
 
 /** Sport photo first, then the cover and any extras, without repeats. */

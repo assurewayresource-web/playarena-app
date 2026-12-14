@@ -8,24 +8,19 @@ import type { Venue, VenueSport } from '@/features/venues/catalog';
 import { formatHour } from '@/lib/format';
 import { colors, radius } from '@/theme/tokens';
 import { AppText } from './AppText';
-import { SlotChip } from './SlotChip';
 
 type Props = {
   venue: Venue;
   sport: VenueSport;
-  /** Free start hours on the chosen date. */
-  slots: number[];
   openNow: boolean;
   onPress: () => void;
-  onPressSlot: (hour: number) => void;
 };
 
 /** Photo card on the sport page (screen 14). */
-export function VenueCard({ venue, sport, slots, openNow, onPress, onPressSlot }: Props) {
+export function VenueCard({ venue, sport, openNow, onPress }: Props) {
   const { t, i18n } = useTranslation();
   const name = i18n.language === 'ta' ? venue.nameTa : venue.nameEn;
   const meta = [
-    `${venue.distanceKm} km`,
     t(venue.indoor ? 'venue.indoor' : 'venue.outdoor'),
     t(`venue.${sport.code}`, { count: sport.units }),
   ].join(' · ');
@@ -54,12 +49,14 @@ export function VenueCard({ venue, sport, slots, openNow, onPress, onPressSlot }
               {openNow ? t('venue.openTill', { time: formatHour(venue.closes) }) : t('venue.closed')}
             </AppText>
           </View>
-          <View style={styles.rating}>
-            <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
-            <AppText variant="body" weight="semibold" color={colors.white}>
-              {venue.rating}
-            </AppText>
-          </View>
+          {venue.rating ? (
+            <View style={styles.rating}>
+              <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
+              <AppText variant="body" weight="semibold" color={colors.white}>
+                {venue.rating}
+              </AppText>
+            </View>
+          ) : null}
         </View>
         <View style={styles.titles}>
           <AppText variant="heading" weight="bold" color={colors.white} numberOfLines={1} style={styles.name}>
@@ -71,15 +68,9 @@ export function VenueCard({ venue, sport, slots, openNow, onPress, onPressSlot }
         </View>
       </Pressable>
       <View style={styles.bottom}>
-        <View style={styles.slots}>
-          {slots.length ? (
-            slots.slice(0, 3).map((h) => <SlotChip key={h} hour={h} compact onPress={() => onPressSlot(h)} />)
-          ) : (
-            <AppText variant="body" color={colors.muted}>
-              {t('venue.noSlots')}
-            </AppText>
-          )}
-        </View>
+        <AppText variant="body" color={colors.muted} style={styles.from}>
+          {t('venueDetail.startingFrom')}
+        </AppText>
         <AppText variant="heading" weight="bold">
           ₹{sport.price}
           <AppText variant="body" color={colors.muted}>
@@ -123,5 +114,5 @@ const styles = StyleSheet.create({
   titles: { gap: 2 },
   name: { fontSize: 19 },
   bottom: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 },
-  slots: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  from: { flex: 1 },
 });

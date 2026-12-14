@@ -166,7 +166,6 @@ function ResultCard({
   const meta = [
     ...(showSport ? [t(`sports.${sport.code}`)] : []),
     location ? (ta ? location.nameTa : location.nameEn) : '',
-    `${venue.distanceKm} km`,
     t(`venue.${sport.code}`, { count: sport.units }),
     t('search.from', { price: sport.price }),
   ]
@@ -181,10 +180,14 @@ function ResultCard({
             <AppText variant="heading" weight="bold" numberOfLines={1} style={styles.flex}>
               {name}
             </AppText>
-            <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
-            <AppText variant="body" weight="bold">
-              {venue.rating}
-            </AppText>
+            {venue.rating ? (
+              <>
+                <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
+                <AppText variant="body" weight="bold">
+                  {venue.rating}
+                </AppText>
+              </>
+            ) : null}
           </View>
           <AppText variant="body" color={colors.muted} numberOfLines={2}>
             {meta}

@@ -48,11 +48,15 @@ export default function Home() {
   const location = getLocation(profile.locationId);
   const area = location ? (ta ? location.nameTa : location.nameEn) : '';
   const venues = venuesInArea(profile.locationId);
-  // One featured card per sport: its top-rated venue. `venues` is nearest first and sort is stable, so ties go to the nearer.
-  const featured = SPORT_CODES.flatMap((code) => {
-    const [venue] = venues.filter((v) => v.sports.some((s) => s.code === code)).sort((a, b) => b.rating - a.rating);
-    return venue ? [{ code, venue }] : [];
-  });
+  // One featured card per sport, each a different venue where possible: real listed venues first, then the
+  // top rated.
+  const featured = SPORT_CODES.reduce<{ code: (typeof SPORT_CODES)[number]; venue: (typeof venues)[number] }[]>((picked, code) => {
+    const used = (v: (typeof venues)[number]) => Number(picked.some((p) => p.venue.id === v.id));
+    const [venue] = venues
+      .filter((v) => v.sports.some((s) => s.code === code))
+      .sort((a, b) => used(a) - used(b) || Number(!!b.listed) - Number(!!a.listed) || (b.rating ?? 0) - (a.rating ?? 0));
+    return venue ? [...picked, { code, venue }] : picked;
+  }, []);
   // Cards scroll sideways; leave part of the next one visible. A lone card fills the row.
   const venueWidth = featured.length > 1 ? Math.round((width - gutter * 2) * 0.82) : width - gutter * 2;
   // Sports picked during setup, in the order chosen (§8.2 #8).
@@ -61,7 +65,7 @@ export default function Home() {
     venues: venues.filter((v) => v.sports.some((s) => s.code === code)).length,
   }));
   // The events are made up and carry no on-screen label (owner request), so never show them in a release build.
-  const events = __DEV__ ? EVENTS.filter((e) => e.locationId === profile.locationId) : [];
+  const events = __DEV__ ? EVENTS.filter((e) => e.locationId === profile.locationId).sort((a, b) => a.inDays - b.inDays) : [];
   const eventDate = (inDays: number) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + inDays);
     return { day: d.getDate(), weekday: t(`sport.wd${d.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6}`) };
@@ -208,12 +212,20 @@ export default function Home() {
             {featured.map(({ code, venue }) => (
               <Pressable
                 key={code}
-                onPress={() => openSport(code)}
+                onPress={() => router.push({ pathname: '/venue/[id]', params: { id: venue.id, sport: code } })}
                 accessibilityRole="button"
                 accessibilityLabel={`${t(`sports.${code}`)}. ${ta ? venue.nameTa : venue.nameEn}`}
                 style={[styles.venueCard, { width: venueWidth }]}
               >
                 <Image source={SPORT_PHOTOS[code]} style={styles.cover} contentFit="cover" />
+                {venue.rating ? (
+                  <View style={styles.ratingBadge}>
+                    <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
+                    <AppText variant="body" weight="semibold" color={colors.white}>
+                      {venue.rating}
+                    </AppText>
+                  </View>
+                ) : null}
                 <View style={styles.venueRow}>
                   <View style={styles.flex}>
                     <AppText variant="heading" weight="bold" numberOfLines={1}>
@@ -223,10 +235,6 @@ export default function Home() {
                       {ta ? venue.nameTa : venue.nameEn}
                     </AppText>
                   </View>
-                  <MaterialCommunityIcons name="star" size={18} color={colors.accent} />
-                  <AppText variant="body" weight="bold">
-                    {venue.rating}
-                  </AppText>
                 </View>
               </Pressable>
             ))}
@@ -453,6 +461,18 @@ const styles = StyleSheet.create({
   event: { width: 240, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
   eventPhoto: { height: 120, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 10 },
   eventBody: { gap: 4, padding: 14 },
+  ratingBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.scrim,
+  },
   dateTile: {
     minWidth: 52,
     paddingVertical: 6,
