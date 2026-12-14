@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Redirect, router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -87,6 +88,10 @@ export default function Account() {
           <ListRow icon="bell" label={t('inbox.title')} onPress={() => router.push('/account/alerts')} />
           <ListRow icon="settings" label={t('settings.title')} onPress={() => router.push('/account/settings')} />
         </ListCard>
+
+        <AppText variant="caption" color={colors.muted2} align="center" style={styles.version}>
+          {t('settings.version', { version: Constants.expoConfig?.version ?? '' })}
+        </AppText>
       </ScrollView>
     </SafeAreaView>
   );
@@ -106,7 +111,8 @@ function Stat({ label, value }: { label: string; value: number }) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg3 },
   flex: { flex: 1 },
-  content: { padding: gutter, gap: 14 },
+  content: { flexGrow: 1, padding: gutter, gap: 14 },
+  version: { marginTop: 'auto' },
   card: { padding: 18, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 66, height: 66, borderRadius: 33, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },

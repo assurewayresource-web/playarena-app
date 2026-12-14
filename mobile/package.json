@@ -58,7 +58,9 @@
     "test-apk": "./scripts/test-apk.sh",
     "dev": "./scripts/dev.sh",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test": "node --test \"src/**/*.test.ts\" \"scripts/*.test.mjs\"",
+    "release": "node scripts/release.mjs"
   },
   "private": true
 }

@@ -39,3 +39,9 @@ Screens 1–11: Splash, Welcome, Choose language, Sign in, Verify (`src/app/(onb
 - Location/ward lists are sample data (`src/features/location/catalog.ts`) until Supabase exists; ward numbers outside Ambattur are made up.
 - Profiles are stored on-device (`src/stores/profile.ts`) until the Supabase project exists — see TODO(backend).
 - Branding: Government of Tamil Nadu emblem (`Emblem` in `src/components/Logo.tsx`) on Splash/Welcome, per owner decision.
+
+## Versions and releases
+
+- The version lives only in `package.json`. `app.config.ts` reads it; the Android versionCode and iOS build number are derived from it (1.4.2 → 10402). Don't edit them by hand.
+- Release from a clean `main`: `npm run release -- patch|minor|major` (or `current` to tag the present version). It runs typecheck, lint and tests, updates `CHANGELOG.md`, commits and tags `mobile-vX.Y.Z`. Then `git push --follow-tags origin main`.
+- patch = fixes, minor = new features, major = big changes. The website is versioned separately.

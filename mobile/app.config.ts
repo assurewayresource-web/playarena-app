@@ -16,24 +16,32 @@ const googleServiceInfoPlist =
   process.env.GOOGLE_SERVICE_INFO_PLIST ??
   (existsSync('./GoogleService-Info.plist') ? './GoogleService-Info.plist' : undefined);
 
+// package.json holds the one version number; change it with `npm run release`.
+/* eslint-disable @typescript-eslint/no-require-imports -- Expo loads this config as CommonJS */
+const { version } = require('./package.json') as { version: string };
+const versionCode = (require('./scripts/version-code') as (v: string) => number)(version);
+/* eslint-enable @typescript-eslint/no-require-imports */
+
 const firebaseEnabled = Boolean(googleServicesFile);
 
 const config: ExpoConfig = {
   name: 'PlayArena',
   slug: 'playarena',
   scheme: 'playarena',
-  version: '1.0.0',
+  version,
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',
   ios: {
     // [DECISION] bundle id / package — confirm with owner before first Play upload (it can't change later).
     bundleIdentifier: 'in.playarena.app',
+    buildNumber: String(versionCode),
     supportsTablet: false,
     ...(googleServiceInfoPlist ? { googleServicesFile: googleServiceInfoPlist } : {}),
   },
   android: {
     package: 'in.playarena.app',
+    versionCode,
     adaptiveIcon: {
       // Launcher icon = Government of Tamil Nadu emblem on white (owner decision, 10 Dec 2026).
       backgroundColor: '#FFFFFF',

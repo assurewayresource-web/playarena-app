@@ -1,5 +1,4 @@
 import Feather from '@expo/vector-icons/Feather';
-import Constants from 'expo-constants';
 import { Redirect, router } from 'expo-router';
 import { Alert, ScrollView, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -88,9 +87,6 @@ export default function Settings() {
           onPress={signOut}
           style={styles.logout}
         />
-        <AppText variant="caption" color={colors.muted2} align="center">
-          {t('settings.version', { version: Constants.expoConfig?.version ?? '' })}
-        </AppText>
       </ScrollView>
     </SafeAreaView>
   );
