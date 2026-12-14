@@ -80,6 +80,8 @@ const BADMINTON_INCLUDED: IncludedItem[] = ['courtTime', 'netLighting', 'water']
 type ListedInput = Pick<Venue, 'id' | 'nameEn' | 'nameTa' | 'addressEn' | 'addressTa' | 'lat' | 'lng' | 'rating' | 'ratingCount' | 'ratingSource'> & {
   code: SportCode;
   units: number;
+  /** Each venue has its own photo; no two venues share one. */
+  photo: number;
 };
 
 /**
@@ -88,7 +90,7 @@ type ListedInput = Pick<Venue, 'id' | 'nameEn' | 'nameTa' | 'addressEn' | 'addre
  */
 const SPORT_SAMPLE: Record<
   SportCode,
-  Pick<VenueSport, 'price' | 'maxPlayers' | 'minAge' | 'included' | 'equipment' | 'aboutEn' | 'aboutTa'> & { photo: number }
+  Pick<VenueSport, 'price' | 'maxPlayers' | 'minAge' | 'included' | 'equipment' | 'aboutEn' | 'aboutTa'>
 > = {
   badminton: {
     price: 200,
@@ -98,7 +100,6 @@ const SPORT_SAMPLE: Record<
     aboutTa: 'செயற்கைத் தரையும் சீரான பிரகாசமான விளக்குகளும் கொண்ட உள்ளரங்க இறகுப்பந்துக் கோர்ட்டுகள்; பொழுதுபோக்கு ஆட்டத்துக்கும் தொடர் பயிற்சிக்கும் ஏற்றவை. தடம் பதிக்காத காலணிகள் அணியவும்; ராக்கெட்டும் இறகுப்பந்தும் மேசையில் வாடகைக்குக் கிடைக்கும்.',
     included: ['courtTime', 'netLighting', 'water'],
     equipment: [RACKET, SHUTTLE],
-    photo: require('../../../assets/images/sports/badminton-hall.jpg'),
   },
   table_tennis: {
     price: 100,
@@ -108,7 +109,6 @@ const SPORT_SAMPLE: Record<
     aboutTa: 'நன்கு பராமரிக்கப்படும் மேசைகள், சீரான விளக்கொளி, நகர்ந்து ஆட இடம் கொண்ட மேசைப்பந்து அரங்கம். தொடக்கநிலையினருக்கும் பயிற்சி பெற்றவர்களுக்கும் ஏற்றது; மட்டையும் பந்துகளும் வாடகைக்குக் கிடைக்கும்.',
     included: ['tableTime', 'lighting', 'water'],
     equipment: [BAT, BALLS],
-    photo: require('../../../assets/images/welcome-hero.jpg'),
   },
   chess: {
     price: 50,
@@ -118,7 +118,6 @@ const SPORT_SAMPLE: Record<
     aboutTa: 'நட்பு ஆட்டங்களுக்கும் தீவிரப் பயிற்சிக்கும் போட்டி அளவு பலகைகளும் கடிகாரங்களும் கொண்ட அமைதியான அறை. ஐந்து வயது முதல் அனைவரும் வரலாம்.',
     included: ['chessSet', 'clock', 'water'],
     equipment: [],
-    photo: require('../../../assets/images/sports/chess.jpg'),
   },
   boxing: {
     price: 250,
@@ -128,13 +127,12 @@ const SPORT_SAMPLE: Record<
     aboutTa: 'மெத்தை வளையம், கனமான பைகள், உடலைத் தயார்படுத்தும் பகுதி கொண்ட பயிற்சிக் கூடம். கைக்கட்டுகளை நீங்களே கொண்டு வாருங்கள்; கையுறைகள் மேசையில் வாடகைக்குக் கிடைக்கும்.',
     included: ['ringTime', 'ringGear', 'water'],
     equipment: [GLOVES],
-    photo: require('../../../assets/images/sports/boxing.jpg'),
   },
 };
 
 /** Map positions are only street or neighbourhood level, so directions search by name and address instead. */
-function listed({ code, units, ...venue }: ListedInput): Venue {
-  const { photo, ...sport } = SPORT_SAMPLE[code];
+function listed({ code, units, photo, ...venue }: ListedInput): Venue {
+  const sport = SPORT_SAMPLE[code];
   return {
     ...venue,
     wardId: 'ward-89',
@@ -153,6 +151,7 @@ function listed({ code, units, ...venue }: ListedInput): Venue {
 export const VENUES: Venue[] = [
   listed({
     id: 'feathers-badminton-academy',
+    photo: require('../../../assets/images/sports/badminton-hall.jpg'),
     nameEn: 'Feathers Badminton Academy',
     nameTa: 'ஃபெதர்ஸ் பேட்மிண்டன் அகாடமி',
     addressEn: '2, Vadivelu Mudali Street, Venkatapuram, Ambattur, Chennai 600053',
@@ -167,6 +166,7 @@ export const VENUES: Venue[] = [
   }),
   listed({
     id: 'yu-chan-badminton-academy',
+    photo: require('../../../assets/images/academies/yu-chan.jpg'),
     nameEn: 'Yu-Chan Badminton Academy',
     nameTa: 'யூ-சான் பேட்மிண்டன் அகாடமி',
     addressEn: '1, Taluk Office Road, Ambattur, Chennai 600058',
@@ -181,6 +181,7 @@ export const VENUES: Venue[] = [
   }),
   listed({
     id: 'ace-table-tennis-academy',
+    photo: require('../../../assets/images/academies/ace.jpg'),
     nameEn: 'ACE Table Tennis Academy',
     nameTa: 'ஏஸ் டேபிள் டென்னிஸ் அகாடமி',
     addressEn: '1, Shanmugapuram, Surapet, Ambattur, Chennai',
@@ -195,6 +196,7 @@ export const VENUES: Venue[] = [
   }),
   listed({
     id: 'bloom-chess-academy',
+    photo: require('../../../assets/images/academies/bloom.jpg'),
     nameEn: 'Bloom Chess Academy',
     nameTa: 'ப்ளூம் செஸ் அகாடமி',
     addressEn: '261, 2nd Avenue, Banu Nagar, Pudur, Ambattur, Chennai 600053',
@@ -207,6 +209,7 @@ export const VENUES: Venue[] = [
   }),
   listed({
     id: 'proelium-sports-studio',
+    photo: require('../../../assets/images/academies/proelium.jpg'),
     nameEn: 'Proelium Sports Studio',
     nameTa: 'ப்ரோலியம் ஸ்போர்ட்ஸ் ஸ்டுடியோ',
     addressEn: '30, Vadivelu Mudali Street, Venkatapuram, Ambattur, Chennai 600053',
@@ -241,7 +244,7 @@ export const VENUES: Venue[] = [
       chess: require('../../../assets/images/sports/chess.jpg'),
       boxing: require('../../../assets/images/sports/boxing.jpg'),
     },
-    gallery: [require('../../../assets/images/sports/badminton-hall.jpg')],
+    gallery: [],
     sports: [
       {
         code: 'badminton',

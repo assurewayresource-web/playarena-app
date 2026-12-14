@@ -12,6 +12,7 @@ import { Button } from '@/components/Button';
 import { ListCard, ListRow } from '@/components/ListRow';
 import { TopBar } from '@/components/TopBar';
 import { getLocation } from '@/features/location/catalog';
+import { deleteRemoteProfile } from '@/features/profile/sync';
 import { auth } from '@/lib/auth';
 import { openPage } from '@/lib/links';
 import { useBookings } from '@/stores/bookings';
@@ -59,11 +60,13 @@ export default function Settings() {
         text: t('settings.deleteConfirm'),
         style: 'destructive',
         onPress: () => {
-          void auth.signOut().then(() => {
+          // The server copy goes first, while still signed in; otherwise the next sign-in would restore it.
+          void deleteRemoteProfile(uid).then(async () => {
+            await auth.signOut();
             useBookings.getState().removeUser(uid);
             useInbox.getState().removeUser(uid);
             useProfileStore.getState().removeProfile(uid);
-          });
+          }, () => Alert.alert(t('settings.deleteFailed')));
         },
       },
     ]);

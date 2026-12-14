@@ -4,19 +4,22 @@ import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-nat
 import { colors, radius, sizes } from '@/theme/tokens';
 
 type Props = {
-  icon: 'chevron-left' | 'x';
+  icon: 'chevron-left' | 'chevron-right' | 'x';
   accessibilityLabel: string;
   onPress: () => void;
   /** "outlined" = back button on Sign in/Verify; "filled" = close button on the language sheet. */
   appearance?: 'outlined' | 'filled';
+  disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function IconButton({ icon, accessibilityLabel, onPress, appearance = 'outlined', style }: Props) {
+export function IconButton({ icon, accessibilityLabel, onPress, appearance = 'outlined', disabled, style }: Props) {
   const filled = appearance === 'filled';
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled: !!disabled }}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       hitSlop={8}
@@ -24,6 +27,7 @@ export function IconButton({ icon, accessibilityLabel, onPress, appearance = 'ou
         styles.base,
         filled ? styles.filled : styles.outlined,
         pressed && { backgroundColor: filled ? colors.line : colors.bg2 },
+        disabled && { opacity: 0.3 },
         style,
       ]}
     >

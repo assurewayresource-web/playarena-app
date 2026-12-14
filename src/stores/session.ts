@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 
+import { restoreProfile } from '@/features/profile/sync';
 import { auth, type AuthUser } from '@/lib/auth';
 
 type SessionState = {
@@ -24,5 +25,14 @@ export const useSession = create<SessionState>()((set) => ({
  * guard left over from the old root would stop the new one subscribing (sign-in then never navigates).
  */
 export function startSessionListener() {
-  return auth.onUserChanged((user) => useSession.setState({ user, ready: true }));
+  let latest = 0;
+  return auth.onUserChanged((user) => {
+    const turn = ++latest;
+    const publish = () => {
+      // A newer sign-in or sign-out may have arrived while the profile was loading.
+      if (turn === latest) useSession.setState({ user, ready: true });
+    };
+    if (user) void restoreProfile(user.uid).finally(publish);
+    else publish();
+  });
 }

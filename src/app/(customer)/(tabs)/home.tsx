@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { isTestBuild } from '@/lib/testBuild';
 import { AppText } from '@/components/AppText';
@@ -69,7 +70,7 @@ export default function Home() {
   const events = isTestBuild ? EVENTS.filter((e) => e.locationId === profile.locationId).sort((a, b) => a.inDays - b.inDays) : [];
   const eventDate = (inDays: number) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + inDays);
-    return { day: d.getDate(), weekday: t(`sport.wd${d.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6}`) };
+    return d.toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'long' });
   };
 
   const hour = now.getHours();
@@ -285,19 +286,26 @@ export default function Home() {
                     style={styles.event}
                   >
                     <View style={styles.eventPhoto}>
-                      <Image source={e.image} style={StyleSheet.absoluteFill} contentFit="cover" />
-                      <View style={styles.dateTile}>
-                        <AppText variant="heading" weight="bold" color={colors.primary}>
-                          {date.day}
-                        </AppText>
-                        <AppText variant="caption" color={colors.primary}>
-                          {date.weekday}
-                        </AppText>
+                      <Image source={venue?.photos[e.sport] ?? venue?.cover ?? e.image} style={StyleSheet.absoluteFill} contentFit="cover" />
+                      {/* Darkens the bottom so the white text stays readable, as on the venue cards. */}
+                      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                        <Svg width="100%" height="100%">
+                          <Defs>
+                            <LinearGradient id="eventShade" x1="0" y1="0" x2="0" y2="1">
+                              <Stop offset="0.2" stopColor={colors.ink} stopOpacity={0} />
+                              <Stop offset="1" stopColor={colors.ink} stopOpacity={0.85} />
+                            </LinearGradient>
+                          </Defs>
+                          <Rect x="0" y="0" width="100%" height="100%" fill="url(#eventShade)" />
+                        </Svg>
                       </View>
+                      <AppText variant="heading" weight="bold" color={colors.white} numberOfLines={2} style={styles.eventTitle}>
+                        {ta ? e.titleTa : e.titleEn}
+                      </AppText>
                     </View>
                     <View style={styles.eventBody}>
-                      <AppText variant="heading" weight="bold" numberOfLines={2}>
-                        {ta ? e.titleTa : e.titleEn}
+                      <AppText variant="body" weight="semibold" color={colors.ink}>
+                        {date}
                       </AppText>
                       <AppText variant="body" color={colors.muted} numberOfLines={1}>
                         {venue ? (ta ? venue.nameTa : venue.nameEn) : ''}
@@ -459,9 +467,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.ink,
   },
   sportLabel: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.scrim },
-  event: { width: 240, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
-  eventPhoto: { height: 120, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', padding: 10 },
-  eventBody: { gap: 4, padding: 14 },
+  event: { width: 260, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, overflow: 'hidden' },
+  eventPhoto: { height: 140, justifyContent: 'flex-end' },
+  eventTitle: { padding: 14 },
+  eventBody: { gap: 2, paddingHorizontal: 14, paddingVertical: 12 },
   ratingBadge: {
     position: 'absolute',
     top: 12,
@@ -473,14 +482,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: radius.pill,
     backgroundColor: colors.scrim,
-  },
-  dateTile: {
-    minWidth: 52,
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-    borderRadius: radius.md,
-    backgroundColor: colors.white,
   },
   offer: {
     flexDirection: 'row',
