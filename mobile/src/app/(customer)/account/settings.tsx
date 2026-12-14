@@ -1,9 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import Constants from 'expo-constants';
-import * as Notifications from 'expo-notifications';
-import { Redirect, router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert, Linking, ScrollView, StyleSheet, Switch } from 'react-native';
+import { Redirect, router } from 'expo-router';
+import { Alert, ScrollView, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -19,30 +17,14 @@ import { useBookings } from '@/stores/bookings';
 import { useInbox } from '@/stores/inbox';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
-import { useSettings } from '@/stores/settings';
 import { colors, gutter } from '@/theme/tokens';
 
-const ALERTS = [
-  { key: 'reminders', icon: 'clock' },
-  { key: 'refunds', icon: 'rotate-cw' },
-  { key: 'offers', icon: 'percent' },
-] as const;
-
-/** Screen 34 — Settings (§8.2: language, notifications, location, privacy, terms, delete account). */
+/** Screen 34 — Settings (§8.2: language, location, privacy, terms, delete account). */
 export default function Settings() {
   const { t, i18n } = useTranslation();
   const ta = i18n.language === 'ta';
   const uid = useSession((s) => s.user?.uid);
   const profile = useProfileStore((s) => (uid ? s.profiles[uid] : undefined));
-  const alerts = useSettings((s) => s.alerts);
-  const setAlert = useSettings((s) => s.setAlert);
-  const [allowed, setAllowed] = useState(true);
-  // Re-checked on return from the system settings.
-  useFocusEffect(
-    useCallback(() => {
-      void Notifications.getPermissionsAsync().then((p) => setAllowed(p.granted));
-    }, []),
-  );
   if (!uid || !profile) return <Redirect href="/welcome" />;
   const location = getLocation(profile.locationId);
 
@@ -89,29 +71,6 @@ export default function Settings() {
             value={location ? (ta ? location.nameTa : location.nameEn) : ''}
             onPress={() => router.push({ pathname: '/location', params: { from: 'home' } })}
           />
-        </ListCard>
-
-        <Section title={t('inbox.title')} />
-        <ListCard>
-          {!allowed ? (
-            <ListRow icon="bell-off" label={t('settings.blocked')} hint={t('settings.blockedHint')} onPress={() => void Linking.openSettings()} />
-          ) : null}
-          {ALERTS.map((a) => (
-            <ListRow
-              key={a.key}
-              icon={a.icon}
-              label={t(`settings.alert_${a.key}`)}
-              right={
-                <Switch
-                  value={alerts[a.key]}
-                  onValueChange={(on) => setAlert(a.key, on)}
-                  accessibilityLabel={t(`settings.alert_${a.key}`)}
-                  trackColor={{ false: colors.line2, true: colors.primary }}
-                  thumbColor={colors.white}
-                />
-              }
-            />
-          ))}
         </ListCard>
 
         <Section title={t('settings.support')} />

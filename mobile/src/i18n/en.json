@@ -560,7 +560,7 @@
     "language": "Language",
     "location": "Default location",
     "blocked": "Notifications are turned off",
-    "blockedHint": "Turn them on in system settings",
+    "blockedHint": "Tap to turn them on",
     "alert_reminders": "Game reminders",
     "alert_refunds": "Refund updates",
     "alert_offers": "Offers",

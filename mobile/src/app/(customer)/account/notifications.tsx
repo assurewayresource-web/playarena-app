@@ -69,7 +69,7 @@ export default function NotificationList() {
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
-      <TopBar title={t('inbox.title')} action={{ icon: 'settings', label: t('settings.title'), onPress: () => router.push('/account/settings') }} />
+      <TopBar title={t('inbox.title')} action={{ icon: 'settings', label: t('settings.title'), onPress: () => router.push('/account/alerts') }} />
       <View style={styles.tabs}>
         {TABS.map((key) => (
           <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} style={[styles.tab, tab === key && styles.tabOn]}>
