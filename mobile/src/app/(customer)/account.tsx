@@ -82,7 +82,8 @@ export default function Account() {
 
         <ListCard>
           <ListRow icon="user" label={t('account.personal')} onPress={edit} />
-          <ListRow icon="heart" label={t('account.sports')} onPress={() => router.push('/account/sports')} />
+          <ListRow icon="heart" label={t('account.favourites')} onPress={() => router.push('/account/favourites')} />
+          <ListRow icon="activity" label={t('account.sports')} onPress={() => router.push('/account/sports')} />
           <ListRow icon="credit-card" label={t('payments.title')} onPress={() => router.push('/account/payments')} />
           <ListRow icon="rotate-cw" label={t('account.refunds')} onPress={() => router.push({ pathname: '/account/payments', params: { show: 'refunds' } })} />
           <ListRow icon="bell" label={t('inbox.title')} onPress={() => router.push('/account/notifications')} />

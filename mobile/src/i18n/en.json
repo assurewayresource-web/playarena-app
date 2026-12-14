@@ -540,6 +540,8 @@
     "yours": "You rated this {{stars}} out of 5"
   },
   "account": {
+    "favourites": "Favourites",
+    "noFavourites": "No favourites yet. Tap the heart on a venue to add it here.",
     "title": "Account",
     "edit": "Edit",
     "completion": "Profile completion",
