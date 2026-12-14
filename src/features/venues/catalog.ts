@@ -3,7 +3,7 @@ import type { SportCode } from '@/features/profile/types';
 
 /**
  * SAMPLE DATA for Ward 89, from the seed table in the overview (§15) and screens 12–20.
- * TODO(backend): replace with Supabase venues / venue_sports / courts / equipment_items (§7).
+ * Fallback only: `load.ts` replaces this list with the Supabase venues at startup.
  */
 export type EquipmentItem = {
   id: string;

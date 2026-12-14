@@ -7,9 +7,10 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { loadCatalog } from '@/features/venues/load';
 import { startSessionListener } from '@/stores/session';
 import { colors } from '@/theme/tokens';
 import { fontAssets } from '@/theme/typography';
@@ -29,13 +30,20 @@ export default function RootLayout() {
     ...MaterialCommunityIcons.font,
   });
 
+  // Screens read venues synchronously, so they are fetched once before the first screen.
+  const [catalogReady, setCatalogReady] = useState(false);
+  useEffect(() => {
+    void loadCatalog().finally(() => setCatalogReady(true));
+  }, []);
+
   useEffect(() => startSessionListener(), []);
 
+  const ready = (fontsLoaded || !!fontError) && catalogReady;
   useEffect(() => {
-    if (fontsLoaded || fontError) SplashScreen.hide();
-  }, [fontsLoaded, fontError]);
+    if (ready) SplashScreen.hide();
+  }, [ready]);
 
-  if (!fontsLoaded && !fontError) return null;
+  if (!ready) return null;
 
   return (
     <SafeAreaProvider>
