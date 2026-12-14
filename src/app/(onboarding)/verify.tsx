@@ -10,7 +10,7 @@ import { IconButton } from '@/components/IconButton';
 import { OTP_LENGTH, OtpInput } from '@/components/OtpInput';
 import { Screen } from '@/components/Screen';
 import { useAfterSignIn } from '@/features/auth/useAfterSignIn';
-import { auth, AuthError, isMockAuth, MOCK_OTP, type AuthErrorCode } from '@/lib/auth';
+import { auth, AuthError, isMockPhone, MOCK_OTP, type AuthErrorCode } from '@/lib/auth';
 import { formatCountdown, formatE164 } from '@/lib/format';
 import { useSession } from '@/stores/session';
 import { colors } from '@/theme/tokens';
@@ -186,7 +186,7 @@ export default function Verify() {
         style={styles.verify}
       />
 
-      {isMockAuth ? (
+      {isMockPhone ? (
         <AppText variant="caption" color={colors.muted2} align="center" style={styles.devHint}>
           DEV · mock auth · code {MOCK_OTP}
         </AppText>

@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { isTestBuild } from '@/lib/testBuild';
 import { AppText } from '@/components/AppText';
 import { SearchField } from '@/components/SearchField';
 import { TopBar } from '@/components/TopBar';
@@ -27,7 +28,7 @@ export default function Help() {
   const q = query.trim().toLowerCase();
   const found = FAQS.filter((k) => !q || `${t(`help.${k}_q`)} ${t(`help.${k}_a`)}`.toLowerCase().includes(q));
   // Without a server a ticket can't reach anyone, so release builds don't offer to raise one.
-  const raise = () => (__DEV__ ? router.push('/account/ticket') : comingSoon());
+  const raise = () => (isTestBuild ? router.push('/account/ticket') : comingSoon());
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>

@@ -1,3 +1,4 @@
+import { isTestBuild } from '@/lib/testBuild';
 import { getWard } from '@/features/location/catalog';
 import type { SportCode } from '@/features/profile/types';
 
@@ -363,7 +364,7 @@ export function getVenueSport(venue: Venue | undefined, code: string | undefined
 /** Venues in an area, top rated first. */
 export function venuesInArea(locationId: string | null | undefined): Venue[] {
   // `listed` venues carry placeholder details under real names, so release builds never list them.
-  return VENUES.filter((v) => (__DEV__ || !v.listed) && getWard(v.wardId)?.locationId === locationId).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
+  return VENUES.filter((v) => (isTestBuild || !v.listed) && getWard(v.wardId)?.locationId === locationId).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0));
 }
 
 /** Sport photo first, then the cover and any extras, without repeats. */

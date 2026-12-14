@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+import { isTestBuild } from '@/lib/testBuild';
 import { expectedRefundDate, refundFor, type CancelTier, type PayMethod, slotStart } from '@/features/booking/cancellation';
 import type { SportCode } from '@/features/profile/types';
 
@@ -129,7 +130,7 @@ export const useBookings = create<BookingsState>()(
           return { byUid };
         }),
       seedDemo: (uid) => {
-        if (!__DEV__) return;
+        if (!isTestBuild) return;
         const dayKey = (offset: number) => {
           const d = new Date();
           d.setDate(d.getDate() + offset);

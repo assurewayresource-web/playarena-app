@@ -2,7 +2,9 @@ import Constants from 'expo-constants';
 
 import { firebaseAuthService } from './firebase';
 import { mockAuthService } from './mock';
+import { withMockPhone } from './mockPhone';
 import type { AuthService } from './types';
+import { isTestBuild } from '@/lib/testBuild';
 
 export * from './types';
 export { MOCK_OTP } from './mock';
@@ -11,13 +13,21 @@ export { MOCK_OTP } from './mock';
 const firebaseConfigured = Constants.expoConfig?.extra?.firebaseEnabled === true;
 
 /**
- * Mock auth when explicitly requested, or when this build has no Firebase config
- * (e.g. an emulator dev build before google-services.json is added).
+ * Everything is mocked when explicitly requested, or when this build has no Firebase config
+ * (e.g. Expo Go, or a dev build without google-services.json).
  */
-export const isMockAuth = process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || !firebaseConfigured;
+const allMock = process.env.EXPO_PUBLIC_AUTH_MODE === 'mock' || !firebaseConfigured;
 
-if (isMockAuth && !__DEV__) {
-  throw new Error('Release build without Firebase config. Add google-services.json and unset EXPO_PUBLIC_AUTH_MODE.');
+/** Phone OTP can stay on the test code while Google sign-in is real (EXPO_PUBLIC_PHONE_AUTH=mock). */
+export const isMockPhone = allMock || process.env.EXPO_PUBLIC_PHONE_AUTH === 'mock';
+
+if (isMockPhone && !isTestBuild) {
+  // The test code would let anyone sign in as any number.
+  throw new Error('Release build with test sign-in. Add google-services.json and unset EXPO_PUBLIC_AUTH_MODE / EXPO_PUBLIC_PHONE_AUTH.');
 }
 
-export const auth: AuthService = isMockAuth ? mockAuthService : firebaseAuthService;
+export const auth: AuthService = allMock
+  ? mockAuthService
+  : isMockPhone
+    ? withMockPhone(firebaseAuthService, mockAuthService)
+    : firebaseAuthService;

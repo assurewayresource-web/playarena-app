@@ -6,6 +6,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { isTestBuild } from '@/lib/testBuild';
 import { AppText } from '@/components/AppText';
 import { BookingHeader } from '@/components/BookingHeader';
 import { Button } from '@/components/Button';
@@ -40,7 +41,7 @@ export default function Payment() {
 
   // Only development builds simulate Razorpay; a release build must never confirm an unpaid booking.
   // TODO(backend): create-order, then open Razorpay Checkout with its order_id (§5.2 steps 5–6).
-  const pay = () => (__DEV__ ? router.push('/book/approve') : comingSoon());
+  const pay = () => (isTestBuild ? router.push('/book/approve') : comingSoon());
 
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>

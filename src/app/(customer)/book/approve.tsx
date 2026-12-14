@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
+import { isTestBuild } from '@/lib/testBuild';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
@@ -46,7 +47,7 @@ export default function ApprovePayment() {
   const shown = Math.min(left, holdSeconds ?? left);
 
   useEffect(() => {
-    if (!__DEV__ || !focused || !uid) return;
+    if (!isTestBuild || !focused || !uid) return;
     const id = setTimeout(() => {
       const hold = useBooking.getState().hold;
       if (!checkout || !hold || hold.expiresAt <= Date.now()) return;
@@ -75,7 +76,7 @@ export default function ApprovePayment() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focused, uid]);
 
-  if (!__DEV__) return <Redirect href="/home" />;
+  if (!isTestBuild) return <Redirect href="/home" />;
   if (!checkout) return null;
   const upi = checkout.method === 'upi';
 

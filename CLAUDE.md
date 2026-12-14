@@ -5,6 +5,7 @@ Expo rules for this repo: see `AGENTS.md` (Expo SDK 58 — check versioned docs 
 
 ## Run — always on the Android emulator
 - `npm run android` — boots `Pixel_7_Pro_API_34` if no emulator is running (override with `AVD=…`), builds the dev client with JDK 17, installs it, starts Metro.
+- `npm run test-apk` — standalone APK (`../PlayArena-standalone.apk`) that runs on a phone without this Mac. Sets `EXPO_PUBLIC_TEST_BUILD=1` (`src/lib/testBuild.ts`), which keeps test phone code, simulated payment and unconfirmed academies on. Debug-signed, trusted testers only, never for Play.
 - `npm start` — Metro only, opens the already-installed dev build on the emulator.
 - `npm run dev` — same as `npm run android` when the `$AVD` emulator exists (or one is running); otherwise starts Metro in Expo Go mode (tunnel by default; `DEV_NETWORK=lan` for local Wi-Fi) with a QR code for a physical phone, forcing mock auth. `DEV_TARGET=go|emulator` to force a path.
 - Do not use the web target or Expo Go to verify UI. Screenshot with `adb exec-out screencap -p > shot.png`.
@@ -12,7 +13,9 @@ Expo rules for this repo: see `AGENTS.md` (Expo SDK 58 — check versioned docs 
 ## Auth modes
 - No `google-services.json` in the project root → the build runs **mock auth** (any valid number, OTP `123456`; `9999999999` simulates rate limiting).
 - With `google-services.json` + `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` → real Firebase Phone Auth + Google Sign-In. Rebuild after adding it (`npm run android`).
-- Release builds refuse to start in mock mode.
+- `EXPO_PUBLIC_PHONE_AUTH=mock` (set in `.env.local` now, owner decision 14 Dec 2026): phone OTP stays on test code `123456` while Google sign-in is real Firebase (project `playarena-7efd3`). "Change phone to real" = remove that line and reload (real SMS needs the Blaze plan).
+- Release builds refuse to start if any sign-in is mocked.
+- After adding or changing `google-services.json`, run `npx expo prebuild -p android --no-clean` before building (plain prebuild recreates `android/`).
 
 ## Checks before calling work done
 `npm run typecheck && npm run lint`, then verify on the emulator.

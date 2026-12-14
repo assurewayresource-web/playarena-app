@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 import { VENUES } from './catalog';
 import { mergeCatalog, type VenueRow } from './remote';
+import { isTestBuild } from '@/lib/testBuild';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -22,7 +23,7 @@ export async function loadCatalog(timeoutMs = 4000): Promise<void> {
     if (error) throw new Error(error.message);
     if (!data?.length) return;
     const fallback = { cover: require('../../../assets/images/sports/badminton-hall.jpg'), photos: {}, gallery: [] };
-    VENUES.splice(0, VENUES.length, ...mergeCatalog(VENUES, data as VenueRow[], fallback, __DEV__));
+    VENUES.splice(0, VENUES.length, ...mergeCatalog(VENUES, data as VenueRow[], fallback, isTestBuild));
     if (__DEV__) console.log(`Venues: ${data.length} from Supabase, ${VENUES.length} shown`);
   } catch (e) {
     console.warn('Venues: using the bundled list.', e instanceof Error ? e.message : e);

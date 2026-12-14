@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } f
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { isTestBuild } from '@/lib/testBuild';
 import { AppText } from '@/components/AppText';
 import { SPORT_ICONS } from '@/components/SportChip';
 import { slotStart } from '@/features/booking/cancellation';
@@ -65,7 +66,7 @@ export default function Home() {
     venues: venues.filter((v) => v.sports.some((s) => s.code === code)).length,
   }));
   // The events are made up and carry no on-screen label (owner request), so never show them in a release build.
-  const events = __DEV__ ? EVENTS.filter((e) => e.locationId === profile.locationId).sort((a, b) => a.inDays - b.inDays) : [];
+  const events = isTestBuild ? EVENTS.filter((e) => e.locationId === profile.locationId).sort((a, b) => a.inDays - b.inDays) : [];
   const eventDate = (inDays: number) => {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + inDays);
     return { day: d.getDate(), weekday: t(`sport.wd${d.getDay() as 0 | 1 | 2 | 3 | 4 | 5 | 6}`) };
