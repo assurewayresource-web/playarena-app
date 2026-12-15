@@ -985,6 +985,7 @@
     "eventEdit": "Edit event",
     "amenities": "Amenities",
     "delete": "Delete",
-    "newArea": "New area"
+    "newArea": "New area",
+    "deleteEvent": "Delete this event"
   }
 }

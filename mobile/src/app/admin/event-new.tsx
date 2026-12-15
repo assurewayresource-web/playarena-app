@@ -2,7 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
@@ -42,7 +42,7 @@ function EventForm({ existing }: { existing?: AdminEvent }) {
   const ta = i18n.language === 'ta';
   const areas = useAreas();
   const venues = useVenues();
-  const { addEvent, updateEvent } = useAdminWrites();
+  const { addEvent, updateEvent, removeEvent } = useAdminWrites();
   const today = dateKey(new Date());
   // Single fields in the admin's language; the other language keeps its text (players see the English one when Tamil is empty).
   const [title, setTitle] = useState((ta ? (existing?.title_ta ?? existing?.title_en) : existing?.title_en) ?? '');
@@ -136,6 +136,22 @@ function EventForm({ existing }: { existing?: AdminEvent }) {
           <Chip key={s} role="button" label={t(`sports.${s}`)} selected={sport === s} onPress={() => setSport(s)} />
         ))}
       </View>
+      {existing ? (
+        <Button
+          variant="outline"
+          label={t('admin.deleteEvent')}
+          onPress={() =>
+            Alert.alert(t('admin.removeEventTitle'), t('admin.removeEventBody'), [
+              { text: t('common.close'), style: 'cancel' },
+              {
+                text: t('admin.delete'),
+                style: 'destructive',
+                onPress: () => void removeEvent(existing.id).then(() => (existing.image_url ? deletePhoto(existing.image_url) : undefined)).then(() => router.back(), showFailure(t('admin.saveFailed'))),
+              },
+            ])
+          }
+        />
+      ) : null}
     </AdminPage>
   );
 }
