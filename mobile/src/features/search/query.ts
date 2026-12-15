@@ -1,7 +1,7 @@
 import { SPORT_CODES, type SportCode } from '@/features/profile/types';
 import type { DayPart } from '@/features/venues/availability';
 
-export type When = 'today' | 'tomorrow' | 'weekend';
+export type When = 'today' | 'tomorrow' | 'weekend' | 'nextWeek';
 export type SportFilter = SportCode | 'all';
 
 export type SearchFilters = {
@@ -42,6 +42,7 @@ const WHEN_WORDS: Record<string, When> = {
   tonight: 'today',
   tomorrow: 'tomorrow',
   weekend: 'weekend',
+  next: 'nextWeek',
   saturday: 'weekend',
   sunday: 'weekend',
   sat: 'weekend',
@@ -52,7 +53,7 @@ const WHEN_WORDS: Record<string, When> = {
   ஞாயிறு: 'weekend',
 };
 /** Filler words that should not have to match a venue name. */
-const STOP_WORDS = new Set(['in', 'at', 'near', 'this', 'the', 'court', 'courts', 'venue', 'venues', 'slot', 'slots']);
+const STOP_WORDS = new Set(['in', 'at', 'near', 'this', 'the', 'week', 'court', 'courts', 'venue', 'venues', 'slot', 'slots']);
 
 export type ParsedQuery = Partial<SearchFilters> & { words: string[] };
 

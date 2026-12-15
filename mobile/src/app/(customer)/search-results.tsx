@@ -22,13 +22,15 @@ import {
   type SearchFilters,
   type When,
 } from '@/features/search/query';
-import { dayOffsetFor, searchVenues, type SearchHit } from '@/features/search/results';
+import { EventCard } from '@/features/events/EventCard';
+import { useLiveEvents } from '@/features/events/load';
+import { dayOffsetFor, searchEvents, searchVenues, type SearchHit } from '@/features/search/results';
 import { useDiscover } from '@/stores/discover';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
 import { colors, gutter, radius } from '@/theme/tokens';
 
-const WHENS: When[] = ['today', 'tomorrow', 'weekend'];
+const WHENS: When[] = ['today', 'tomorrow', 'weekend', 'nextWeek'];
 const PARTS = ['any', 'morning', 'afternoon', 'evening'] as const;
 const SLOT_CHIPS = 3;
 
@@ -62,9 +64,11 @@ export default function SearchResults() {
   const [filters, setFilters] = useState<SearchFilters>(() => withQuery(filtersFromParams(params), params.q ?? ''));
   const [sheet, setSheet] = useState(false);
   const [now] = useState(() => new Date());
+  const liveEvents = useLiveEvents((s) => s.events);
 
   if (!profile) return null; // the group layout redirects
 
+  const events = parseQuery(query).words.length ? [] : searchEvents(profile.locationId, filters, liveEvents, now);
   const hits = searchVenues(profile.locationId, filters, parseQuery(query), now);
   const dayOffset = dayOffsetFor(filters.when, now);
   const activeFilters =
@@ -110,7 +114,18 @@ export default function SearchResults() {
           </Pressable>
         </View>
 
-        {hits.length === 0 ? (
+        {events.length > 0 ? (
+          <>
+            <AppText variant="body" weight="semibold" color={colors.muted}>
+              {t('search.events')}
+            </AppText>
+            {events.map((e) => (
+              <EventCard key={e.id} event={e} />
+            ))}
+          </>
+        ) : null}
+
+        {hits.length === 0 && events.length === 0 ? (
           <View style={styles.empty}>
             <AppText variant="heading" weight="bold" align="center">
               {t('search.noResults')}

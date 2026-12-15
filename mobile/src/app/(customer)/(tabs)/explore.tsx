@@ -1,5 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image } from 'expo-image';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -10,19 +11,20 @@ import { AppText } from '@/components/AppText';
 import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
 import { SearchField } from '@/components/SearchField';
-import { SPORT_ICONS } from '@/components/SportChip';
+import { getLocation, getWard } from '@/features/location/catalog';
 import { SPORT_CODES } from '@/features/profile/types';
 import { DEFAULT_FILTERS, type SearchFilters, type SportFilter, type When } from '@/features/search/query';
-import { searchVenues } from '@/features/search/results';
+import { EventCard } from '@/features/events/EventCard';
+import { useLiveEvents } from '@/features/events/load';
+import { searchEvents, searchVenues } from '@/features/search/results';
 import { freeSlotCount } from '@/features/venues/availability';
 import { useDiscover } from '@/stores/discover';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
 import { colors, gutter, radius } from '@/theme/tokens';
 
-const WHENS: When[] = ['today', 'tomorrow', 'weekend'];
+const WHENS: When[] = ['today', 'tomorrow', 'weekend', 'nextWeek'];
 const PARTS = ['morning', 'afternoon', 'evening'] as const;
-const POPULAR = 3;
 
 /** Screen 15 — Search (the Explore tab). */
 export default function Explore() {
@@ -34,17 +36,26 @@ export default function Explore() {
   const recent = useDiscover((s) => s.recent);
   const addRecent = useDiscover((s) => s.addRecent);
   const removeRecent = useDiscover((s) => s.removeRecent);
+  const liveEvents = useLiveEvents((s) => s.events);
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<SearchFilters>(DEFAULT_FILTERS);
   const [now, setNow] = useState(() => new Date());
-  useFocusEffect(useCallback(() => setNow(new Date()), []));
+  // Every visit starts clean: all sports, no leftover day or time chip, empty box.
+  useFocusEffect(
+    useCallback(() => {
+      setNow(new Date());
+      setFilters(DEFAULT_FILTERS);
+      setQuery('');
+    }, []),
+  );
 
   if (!profile) return null; // the group layout redirects
 
-  const popular = searchVenues(profile.locationId, DEFAULT_FILTERS, { words: [] }, now)
+  // Every venue and sport in the player's area; the sport tabs narrow it down.
+  const events = searchEvents(profile.locationId, filters, liveEvents, now);
+  const popular = searchVenues(profile.locationId, { ...DEFAULT_FILTERS, sport: filters.sport }, { words: [] }, now)
     .map((hit) => ({ ...hit, left: freeSlotCount(hit.venue, hit.sport, now, now) }))
-    .sort((a, b) => (b.venue.rating ?? 0) - (a.venue.rating ?? 0) || b.left - a.left)
-    .slice(0, POPULAR);
+    .sort((a, b) => (b.venue.rating ?? 0) - (a.venue.rating ?? 0) || b.left - a.left);
 
   const submit = (text: string) => {
     addRecent(text);
@@ -148,6 +159,17 @@ export default function Explore() {
           </>
         ) : null}
 
+        {events.length > 0 ? (
+          <>
+            <AppText variant="body" weight="semibold" color={colors.muted} style={styles.section}>
+              {t('search.events')}
+            </AppText>
+            {events.map((e) => (
+              <EventCard key={e.id} event={e} />
+            ))}
+          </>
+        ) : null}
+
         {popular.length > 0 ? (
           <>
             <AppText variant="body" weight="semibold" color={colors.muted} style={styles.section}>
@@ -155,21 +177,42 @@ export default function Explore() {
             </AppText>
             {popular.map(({ venue, sport, left }) => {
               const name = ta ? venue.nameTa : venue.nameEn;
+              const location = getLocation(getWard(venue.wardId)?.locationId);
+              const meta = [
+                t(`sports.${sport.code}`),
+                location ? (ta ? location.nameTa : location.nameEn) : '',
+                t(`venue.${sport.code}`, { count: sport.units }),
+                t('search.from', { price: sport.price }),
+              ]
+                .filter(Boolean)
+                .join(' · ');
               return (
                 <Pressable
                   key={`${venue.id}-${sport.code}`}
                   onPress={() => router.push({ pathname: '/venue/[id]', params: { id: venue.id, sport: sport.code } })}
                   accessibilityRole="button"
-                  style={({ pressed }) => [styles.popular, pressed && styles.pressed]}
+                  accessibilityLabel={`${name}. ${meta}`}
+                  style={({ pressed }) => [styles.card, pressed && styles.pressed]}
                 >
-                  <View style={styles.popularIcon}>
-                    <MaterialCommunityIcons name={SPORT_ICONS[sport.code]} size={24} color={colors.primary} />
-                  </View>
-                  <View style={styles.flex}>
-                    <AppText variant="bodyLg" weight="bold" numberOfLines={1}>
-                      {t(`sports.${sport.code}`)} · {name}
+                  <Image source={venue.photos[sport.code] ?? venue.cover} style={styles.photo} contentFit="cover" />
+                  <View style={styles.cardBody}>
+                    <View style={styles.nameRow}>
+                      <AppText variant="heading" weight="bold" numberOfLines={1} style={styles.flex}>
+                        {name}
+                      </AppText>
+                      {venue.rating ? (
+                        <>
+                          <MaterialCommunityIcons name="star" size={16} color={colors.accent} />
+                          <AppText variant="body" weight="bold">
+                            {venue.rating}
+                          </AppText>
+                        </>
+                      ) : null}
+                    </View>
+                    <AppText variant="body" color={colors.muted} numberOfLines={2}>
+                      {meta}
                     </AppText>
-                    <AppText variant="body" color={left ? colors.muted : colors.error}>
+                    <AppText variant="body" weight="semibold" color={left ? colors.success : colors.error}>
                       {left ? t('search.slotsLeft', { count: left }) : t('search.fullToday')}
                     </AppText>
                   </View>
@@ -193,6 +236,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: gutter, paddingTop: 8 },
   tabsScroll: {
     flexGrow: 0,
+    flexShrink: 0,
     marginTop: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.line,
@@ -206,14 +250,16 @@ const styles = StyleSheet.create({
   section: { marginTop: 24, marginBottom: 6 },
   recentRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   recentText: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
-  popular: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, borderRadius: radius.md },
-  pressed: { backgroundColor: colors.bg3 },
-  popularIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.lg,
-    backgroundColor: colors.primary50,
-    alignItems: 'center',
-    justifyContent: 'center',
+  card: {
+    marginBottom: 14,
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+    overflow: 'hidden',
   },
+  pressed: { opacity: 0.85 },
+  photo: { width: '100%', height: 128 },
+  cardBody: { padding: 16, gap: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

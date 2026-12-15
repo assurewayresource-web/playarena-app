@@ -1,12 +1,34 @@
 import { getLocation, getWard } from '@/features/location/catalog';
-import { dayFrom, dayPart, freeHoursOn, weekendOffset } from '@/features/venues/availability';
+import type { LiveEvent } from '@/features/events/load';
+import { dateKey, dayFrom, dayPart, freeHoursOn, weekendOffset } from '@/features/venues/availability';
 import { venuesInArea, type Venue, type VenueSport } from '@/features/venues/catalog';
 import { matchesWords, type ParsedQuery, type SearchFilters, type When } from './query';
 
 export type SearchHit = { venue: Venue; sport: VenueSport; slots: number[] };
 
 export function dayOffsetFor(when: When, now: Date): number {
-  return when === 'today' ? 0 : when === 'tomorrow' ? 1 : weekendOffset(now);
+  if (when === 'today') return 0;
+  if (when === 'tomorrow') return 1;
+  if (when === 'nextWeek') return ((8 - now.getDay()) % 7) || 7; // next Monday
+  return weekendOffset(now);
+}
+
+/** First and last day (yyyy-mm-dd) a filter covers: the weekend is Sat–Sun, next week is Mon–Sun. */
+export function dateRangeFor(when: When, now: Date): [string, string] {
+  const from = dayOffsetFor(when, now);
+  const to = when === 'nextWeek' ? from + 6 : when === 'weekend' && now.getDay() !== 0 ? from + 1 : from;
+  return [dateKey(dayFrom(now, from)), dateKey(dayFrom(now, to))];
+}
+
+/** Admin-posted tournaments and events that fall on the chosen day(s), for the chosen sport and time of day. */
+export function searchEvents(locationId: string | null | undefined, filters: SearchFilters, events: LiveEvent[], now: Date): LiveEvent[] {
+  const [from, to] = dateRangeFor(filters.when, now);
+  return events
+    .filter((e) => e.locationId === locationId)
+    .filter((e) => e.startsOn <= to && (e.endsOn ?? e.startsOn) >= from)
+    .filter((e) => filters.sport === 'all' || !e.sport || e.sport === filters.sport)
+    .filter((e) => filters.part === 'any' || e.startHour === null || dayPart(e.startHour) === filters.part)
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn));
 }
 
 /** Venue × sport pairs in the user's area that match the query and filters, top rated first (screen 16). */
