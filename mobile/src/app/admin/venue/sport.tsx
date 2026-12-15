@@ -123,8 +123,8 @@ function Form({ venue, editing }: { venue: AdminVenue; editing?: SportCode }) {
         <TextField label={t('admin.itemPrice')} value={itemPrice} onChangeText={(v) => setItemPrice(digits(v))} keyboardType="number-pad" maxLength={4} />
         <View style={adminStyles.wrap}>
           <Chip role="button" label={t('admin.perPlayer')} selected={perPlayer} onPress={() => setPerPlayer(!perPlayer)} />
-          <Chip role="button" label={`+ ${t('admin.addItem')}`} onPress={item.trim() && itemPrice ? addItem : undefined} />
         </View>
+        <Button variant="outline" label={`+ ${t('admin.addItem')}`} onPress={addItem} disabled={!item.trim() || !(Number(itemPrice) > 0)} />
       </View>
 
       <View style={adminStyles.row}>

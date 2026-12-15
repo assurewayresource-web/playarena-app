@@ -2,7 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
@@ -51,8 +51,10 @@ function EventForm({ existing }: { existing?: AdminEvent }) {
   const [hour, setHour] = useState(existing?.start_hour ?? 9);
   const [area, setArea] = useState<string | undefined>(existing?.location_id);
   const [venueId, setVenueId] = useState<string | null>(existing?.venue_id ?? null);
+  const [venueText, setVenueText] = useState(existing?.venue_name ?? '');
   const [sport, setSport] = useState<(typeof SPORTS)[number] | null>((existing?.sport_code as (typeof SPORTS)[number] | null | undefined) ?? null);
   const [photo, setPhoto] = useState<Picked | null>(null);
+  const [published, setPublished] = useState(existing?.status !== 'draft');
   const [busy, setBusy] = useState(false);
 
   const location = area ?? areas.data?.[0]?.id;
@@ -68,6 +70,8 @@ function EventForm({ existing }: { existing?: AdminEvent }) {
       const fields = {
         location_id: location,
         venue_id: venueId,
+        // Only sent when used, so saving still works before database script 0015 is run.
+        ...(venueId === null && venueText.trim() ? { venue_name: venueText.trim() } : existing?.venue_name ? { venue_name: null } : {}),
         sport_code: sport,
         title_en: ta ? (existing?.title_en ?? title.trim()) : title.trim(),
         title_ta: ta ? title.trim() : (existing?.title_ta ?? null),
@@ -79,7 +83,7 @@ function EventForm({ existing }: { existing?: AdminEvent }) {
         image_url: imageUrl,
       };
       if (existing) {
-        await updateEvent(existing.id, fields);
+        await updateEvent(existing.id, { ...fields, ...(existing.status === 'cancelled' ? {} : { status: published ? 'published' : 'draft' }) });
         if (photo && existing.image_url) await deletePhoto(existing.image_url);
       } else {
         await addEvent({ ...fields, status: 'published' });
@@ -128,7 +132,8 @@ function EventForm({ existing }: { existing?: AdminEvent }) {
         </>
       ) : null}
       <Label>{t('admin.eventVenue')}</Label>
-      <OptionGrid options={[{ key: '', label: t('admin.eventNoVenue') }, ...here.map((v) => ({ key: v.id, label: ta ? v.name_ta : v.name_en }))]} value={venueId ?? ''} onChange={(k) => setVenueId(k || null)} />
+      <OptionGrid options={[{ key: '', label: t('admin.eventNoVenue') }, ...here.map((v) => ({ key: v.id, label: ta ? v.name_ta : v.name_en }))]} value={venueId ?? ''} onChange={(k) => { setVenueId(k || null); if (k) setVenueText(''); }} />
+      <TextField label={t('admin.eventVenueOther')} value={venueText} onChangeText={(v) => { setVenueText(v); if (v) setVenueId(null); }} maxLength={80} />
       <Label>{t('admin.eventSport')}</Label>
       <View style={adminStyles.wrap}>
         <Chip role="button" label={t('admin.allSports')} selected={sport === null} onPress={() => setSport(null)} />
@@ -136,6 +141,21 @@ function EventForm({ existing }: { existing?: AdminEvent }) {
           <Chip key={s} role="button" label={t(`sports.${s}`)} selected={sport === s} onPress={() => setSport(s)} />
         ))}
       </View>
+      {existing && existing.status !== 'cancelled' ? (
+        <View style={adminStyles.row}>
+          <View style={adminStyles.flex}>
+            <AppText variant="bodyLg" weight="bold">
+              {t('admin.eventPublished')}
+            </AppText>
+            {published ? null : (
+              <AppText variant="body" color={colors.muted}>
+                {t('admin.eventHidden')}
+              </AppText>
+            )}
+          </View>
+          <Switch value={published} onValueChange={setPublished} accessibilityLabel={t('admin.eventPublished')} trackColor={{ false: colors.line2, true: colors.primary }} thumbColor={colors.white} />
+        </View>
+      ) : null}
       {existing ? (
         <Button
           variant="outline"

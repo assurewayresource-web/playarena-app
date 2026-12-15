@@ -92,7 +92,7 @@ export default function Home() {
           title: ta ? e.titleTa : e.titleEn,
           body: (ta ? e.descriptionTa : e.descriptionEn) ?? t('home.eventBody'),
           date: eventDate(new Date(y, m - 1, d)),
-          venueName: venue ? (ta ? venue.nameTa : venue.nameEn) : '',
+          venueName: venue ? (ta ? venue.nameTa : venue.nameEn) : (e.venueName ?? ''),
           image: e.imageUrl ? { uri: e.imageUrl } : ((e.sport && venue?.photos[e.sport]) || venue?.cover || SAMPLE_COVER),
         };
       })

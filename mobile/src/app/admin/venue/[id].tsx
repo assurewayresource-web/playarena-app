@@ -53,6 +53,7 @@ export default function SportsAndCourts() {
             />
           </View>
           <Button variant="outline" label={t('admin.editDetails')} onPress={() => router.push({ pathname: '/admin/venue/new', params: { id: venue.id } })} />
+          <Button label={t('admin.slotsTitle')} onPress={() => router.push({ pathname: '/admin/venue/slots', params: { id: venue.id } })} />
           <PhotoStrip venueId={venue.id} urls={venue.photo_urls ?? []} />
           {venue.venue_sports.map((s) => {
             const unit = t(`admin.unit_${UNIT[s.sport_code]}`);

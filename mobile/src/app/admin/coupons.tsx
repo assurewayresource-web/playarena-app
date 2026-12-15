@@ -10,7 +10,7 @@ import { AdminPage, adminStyles, Loading, showFailure } from '@/features/admin/u
 import { dateKey } from '@/features/venues/availability';
 import { colors, radius } from '@/theme/tokens';
 
-type Tab = 'active' | 'scheduled' | 'expired';
+type Tab = 'active' | 'expired';
 
 /** Screen 49 — Coupons. */
 export default function Coupons() {
@@ -24,7 +24,7 @@ export default function Coupons() {
   useFocusEffect(useCallback(() => void refetch(), [refetch]));
 
   const today = dateKey(new Date());
-  const phase = (c: AdminCoupon): Tab => (c.valid_until < today ? 'expired' : c.valid_from > today ? 'scheduled' : 'active');
+  const phase = (c: AdminCoupon): Tab => (c.valid_until < today ? 'expired' : 'active');
   const shown = coupons.data?.filter((c) => phase(c) === tab) ?? [];
   const count = (k: Tab) => coupons.data?.filter((c) => phase(c) === k).length ?? 0;
   const day = (k: string) => new Date(`${k}T00:00:00`).toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' });
@@ -37,7 +37,7 @@ export default function Coupons() {
   return (
     <AdminPage title={t('admin.coupons')} footer={<Button label={`+ ${t('admin.createCoupon')}`} onPress={() => router.push('/admin/coupon-new')} />}>
       <View style={styles.tabs}>
-        {(['active', 'scheduled', 'expired'] as const).map((k) => (
+        {(['active', 'expired'] as const).map((k) => (
           <Pressable key={k} onPress={() => setTab(k)} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} style={[styles.tab, tab === k && styles.tabOn]}>
             <AppText variant="body" weight="semibold" color={tab === k ? colors.primary : colors.muted}>
               {t(`admin.coupon_${k}`)}
@@ -69,7 +69,7 @@ export default function Coupons() {
               {title(c)}
             </AppText>
             <AppText variant="body" color={colors.muted}>
-              {tab === 'scheduled' ? t('admin.from_date', { date: day(c.valid_from) }) : t('admin.till', { date: day(c.valid_until) })} · {where(c)}
+              {c.valid_from > today ? t('admin.from_date', { date: day(c.valid_from) }) : t('admin.till', { date: day(c.valid_until) })} · {where(c)}
               {c.sports ? ` · ${c.sports.map((s) => t(`sports.${s as 'badminton'}`)).join(', ')}` : ''}
             </AppText>
             <View style={adminStyles.row}>

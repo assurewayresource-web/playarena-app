@@ -17,6 +17,8 @@ export type LiveEvent = {
   endsOn: string | null;
   startHour: number | null;
   imageUrl: string | null;
+  /** A venue typed in by the admin that is not in the app's list. */
+  venueName: string | null;
 };
 
 type Row = {
@@ -32,6 +34,7 @@ type Row = {
   ends_on: string | null;
   start_hour: number | null;
   image_url: string | null;
+  venue_name?: string | null;
 };
 
 export const useLiveEvents = create<{ events: LiveEvent[] }>()(() => ({ events: [] }));
@@ -49,6 +52,7 @@ export const toEvent = (r: Row): LiveEvent => ({
   endsOn: r.ends_on,
   startHour: r.start_hour,
   imageUrl: r.image_url,
+  venueName: r.venue_name?.trim() || null,
 });
 
 /** Reads the events customers may see (the database hides drafts and finished ones). Quietly keeps the old list on failure. */

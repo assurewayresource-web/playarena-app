@@ -109,6 +109,8 @@ export type AdminEvent = {
   ends_on: string | null;
   start_hour: number | null;
   image_url: string | null;
+  /** Venue typed in by hand; needs database script 0015. */
+  venue_name?: string | null;
   status: 'draft' | 'published' | 'cancelled';
 };
 export type AdminTicket = {
@@ -171,6 +173,13 @@ export const useAdminBookings = () =>
       const since = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
       return rows<AdminBooking[]>(db().from('bookings').select('*').or(`created_at.gte.${since},cancelled_at.gte.${since},slot_date.gte.${since.slice(0, 10)}`).order('start_hour').limit(1000).abortSignal(limit()));
     },
+  });
+
+/** Every booking (confirmed or cancelled) for one day, "yyyy-mm-dd", in time order. */
+export const useDayBookings = (day: string) =>
+  useQuery({
+    queryKey: ['admin', 'day', day],
+    queryFn: () => rows<AdminBooking[]>(db().from('bookings').select('*').eq('slot_date', day).order('start_hour').order('court_no').limit(500).abortSignal(limit())),
   });
 
 /** By booking ID (PA-30001 or 30001), mobile number or name. */

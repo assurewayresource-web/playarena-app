@@ -25,7 +25,7 @@ export function EventCard({ event }: { event: LiveEvent }) {
   const image: ImageSource = event.imageUrl ? { uri: event.imageUrl } : ((event.sport && venue?.photos[event.sport]) || venue?.cover || SAMPLE_COVER);
   const dates = event.endsOn && event.endsOn !== event.startsOn ? `${day(event.startsOn, ta)} – ${day(event.endsOn, ta)}` : day(event.startsOn, ta);
   const when = [dates, event.startHour !== null ? `${event.startHour % 12 || 12}:00 ${event.startHour < 12 ? 'AM' : 'PM'}` : ''].filter(Boolean).join(' · ');
-  const where = venue ? (ta ? venue.nameTa : venue.nameEn) : '';
+  const where = venue ? (ta ? venue.nameTa : venue.nameEn) : (event.venueName ?? '');
   return (
     <Pressable onPress={() => Alert.alert(title, body)} accessibilityRole="button" accessibilityLabel={`${title}. ${when}. ${where}`} style={styles.card}>
       <View style={styles.photo}>
