@@ -745,7 +745,7 @@
     "noLocation": "Couldn't get your location",
     "opens": "Opens at",
     "closes": "Closes at",
-    "slotNote": "Slots are 60 minutes. Photos can't be uploaded yet.",
+    "slotNote": "Slots are 60 minutes.",
     "saveDraft": "Save draft",
     "next": "Next",
     "visible": "Visible to players",
@@ -969,7 +969,7 @@
     "closeTicket": "Close ticket",
     "ticketTopic": "Topic: {{topic}}",
     "replySent": "Reply sent. The player sees it in their app.",
-    "mapLink": "Google Maps link (optional)",
+    "mapLink": "Google Maps link",
     "mapLinkHint": "In Google Maps tap Share → Copy link, then paste it here. Players' Directions button opens it.",
     "mapLinkBad": "The link must start with https://",
     "pricingHint": "Tap a sport to set its price and time-based prices.",
@@ -987,6 +987,10 @@
     "delete": "Delete",
     "newArea": "New area",
     "deleteEvent": "Delete this event",
-    "customPercent": "Or type any percentage (0–100)"
+    "customPercent": "Or type any percentage (0–100)",
+    "noMapLink": "{{name}} has no map link",
+    "noMapLinkHint": "Add its Google Maps link so players get exact directions",
+    "otherAmenity": "Add another amenity (e.g. Cafeteria)",
+    "addAmenity": "Add"
   }
 }

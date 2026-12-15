@@ -1,7 +1,6 @@
-import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
@@ -10,10 +9,11 @@ import { Chip } from '@/components/Chip';
 import { TextField } from '@/components/TextField';
 import { useAdminWrites, useAreas, useVenues, type AdminVenue } from '@/features/admin/api';
 import { AdminPage, adminStyles, Label, Loading, showFailure } from '@/features/admin/ui';
+import { KNOWN_AMENITIES } from '@/features/venues/catalog';
 import { formatHour } from '@/lib/format';
 import { colors } from '@/theme/tokens';
 
-const AMENITIES = ['parking', 'cctv', 'changingRoom', 'powerBackup', 'drinkingWater', 'washroom'] as const;
+const AMENITIES = KNOWN_AMENITIES;
 
 /** Screen 41 — Add venue: basic details. Sports and courts are added next, on the venue's own page. With `id` it edits that venue. */
 export default function AddVenue() {
@@ -46,26 +46,24 @@ function VenueForm({ existing }: { existing?: AdminVenue }) {
   });
   const [wardId, setWardId] = useState<string | null>(existing?.ward_id ?? null);
   const [address, setAddress] = useState(existing?.address_en ?? '');
-  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(existing?.lat != null && existing.lng != null ? { lat: existing.lat, lng: existing.lng } : null);
+  // Coordinates are no longer asked for: the map link is required. An existing venue keeps the ones it has.
+  const pin = existing?.lat != null && existing.lng != null ? { lat: existing.lat, lng: existing.lng } : null;
   const [opens, setOpens] = useState(existing ? parseInt(existing.opens_at, 10) : 9);
   const [closes, setCloses] = useState(existing ? parseInt(existing.closes_at, 10) : 22);
   const [mapUrl, setMapUrl] = useState(existing?.map_url ?? '');
   const [amenities, setAmenities] = useState<string[]>(existing?.amenities ?? []);
+  const [otherAmenity, setOtherAmenity] = useState('');
+  const customAmenities = amenities.filter((a) => !(AMENITIES as readonly string[]).includes(a));
+  const addAmenity = () => {
+    const text = otherAmenity.trim().replace(/\s+/g, ' ');
+    if (!text || amenities.some((a) => a.toLowerCase() === text.toLowerCase()) || customAmenities.length >= 12) return;
+    setAmenities([...amenities, text]);
+    setOtherAmenity('');
+  };
   const [busy, setBusy] = useState<'draft' | 'next' | null>(null);
   const link = mapUrl.trim();
-  const linkOk = link === '' || /^https:\/\/\S+$/.test(link);
+  const linkOk = /^https:\/\/\S+$/.test(link);
   const valid = name.trim().length > 2 && !!wardId && address.trim().length > 5 && linkOk;
-
-  const locate = async () => {
-    const { granted } = await Location.requestForegroundPermissionsAsync();
-    if (!granted) return Alert.alert(t('admin.noLocation'));
-    try {
-      const { coords } = await Location.getCurrentPositionAsync({});
-      setPin({ lat: coords.latitude, lng: coords.longitude });
-    } catch {
-      Alert.alert(t('admin.noLocation'));
-    }
-  };
 
   const saveEdit = () => {
     setBusy('next');
@@ -183,26 +181,32 @@ function VenueForm({ existing }: { existing?: AdminVenue }) {
         autoCorrect={false}
         keyboardType="url"
         maxLength={500}
-        hint={linkOk ? t('admin.mapLinkHint') : t('admin.mapLinkBad')}
-      />
-      <Button
-        variant="outline"
-        label={
-          pin
-            ? t('admin.pinSet', {
-                lat: pin.lat.toFixed(4),
-                lng: pin.lng.toFixed(4),
-              })
-            : t('admin.useLocation')
-        }
-        onPress={() => void locate()}
+        hint={link === '' || linkOk ? t('admin.mapLinkHint') : t('admin.mapLinkBad')}
       />
       <Label>{t('admin.amenities')}</Label>
       <View style={adminStyles.wrap}>
         {AMENITIES.map((a) => (
           <Chip key={a} role="button" label={t(`venueDetail.amenities.${a}`)} selected={amenities.includes(a)} onPress={() => setAmenities(amenities.includes(a) ? amenities.filter((x) => x !== a) : [...amenities, a])} />
         ))}
+        {customAmenities.map((a) => (
+          <Chip key={a} role="button" label={`${a}  ✕`} selected onPress={() => setAmenities(amenities.filter((x) => x !== a))} />
+        ))}
       </View>
+      <TextField
+        label={t('admin.otherAmenity')}
+        value={otherAmenity}
+        onChangeText={setOtherAmenity}
+        maxLength={30}
+        returnKeyType="done"
+        onSubmitEditing={addAmenity}
+        right={
+          <Pressable onPress={addAmenity} disabled={!otherAmenity.trim()} accessibilityRole="button" accessibilityLabel={t('admin.addAmenity')} hitSlop={8}>
+            <AppText variant="bodyLg" weight="bold" color={otherAmenity.trim() ? colors.primary : colors.muted2}>
+              {t('admin.addAmenity')}
+            </AppText>
+          </Pressable>
+        }
+      />
       <View style={adminStyles.row}>
         {hours(t('admin.opens'), opens, setOpens, 5, closes - 1)}
         {hours(t('admin.closes'), closes, setCloses, opens + 1, 23)}

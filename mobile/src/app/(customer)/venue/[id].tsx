@@ -14,7 +14,7 @@ import { IconButton } from '@/components/IconButton';
 import type { SportCode } from '@/features/profile/types';
 import { nextFreeHour } from '@/features/venues/availability';
 import { openDirections } from '@/features/booking/ticket';
-import { getVenue, getVenueSport, venueGallery } from '@/features/venues/catalog';
+import { getVenue, getVenueSport, KNOWN_AMENITIES, venueGallery, type Amenity } from '@/features/venues/catalog';
 import { formatHour, slotRange } from '@/lib/format';
 import { useDiscover } from '@/stores/discover';
 import { colors, gutter, radius } from '@/theme/tokens';
@@ -190,7 +190,7 @@ export default function VenueDetails() {
             <Section title={t('venueDetail.amenitiesTitle')}>
               <View style={styles.wrap}>
                 {venue.amenities.map((a) => (
-                  <Chip key={a} label={t(`venueDetail.amenities.${a}`)} role="text" />
+                  <Chip key={a} label={(KNOWN_AMENITIES as readonly string[]).includes(a) ? t(`venueDetail.amenities.${a as Amenity}`) : a} role="text" />
                 ))}
               </View>
             </Section>

@@ -24,7 +24,13 @@ export default function Overview() {
   const areas = useAreas();
   const bookings = useAdminBookings();
   const refetch = bookings.refetch;
-  useFocusEffect(useCallback(() => void refetch(), [refetch]));
+  const refetchVenues = venues.refetch;
+  useFocusEffect(
+    useCallback(() => {
+      void refetch();
+      void refetchVenues();
+    }, [refetch, refetchVenues]),
+  );
 
   const wards = new Set(areas.data?.find((a) => a.id === area)?.wards.map((w) => w.id));
   const shown = (venues.data ?? []).filter((v) => !area || wards.has(v.ward_id));
@@ -61,6 +67,7 @@ export default function Overview() {
           .filter((c) => c.status === 'maintenance')
           .map((c) => ({ id: `c${c.id}`, title: t('admin.underMaintenance', { unit: `${t(`sports.${s.sport_code}`)} ${c.number}` }), sub: name, open })),
       ),
+      ...(v.status === 'active' && !v.map_url ? [{ id: `m${v.id}`, title: t('admin.noMapLink', { name }), sub: t('admin.noMapLinkHint'), open }] : []),
       ...(v.status === 'draft' ? [{ id: v.id, title: t('admin.isDraft', { name }), sub: t('admin.draftHint'), open }] : []),
     ];
   });

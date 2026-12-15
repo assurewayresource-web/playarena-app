@@ -20,6 +20,8 @@ export type EquipmentItem = {
 /** What a booking includes (screen 18). Keys of `venueDetail.included` in the i18n files. */
 export type IncludedItem = 'courtTime' | 'tableTime' | 'ringTime' | 'netLighting' | 'lighting' | 'water' | 'chessSet' | 'clock' | 'ringGear';
 
+/** The amenities the app has translations for; an admin can also type any other (stored as plain text). */
+export const KNOWN_AMENITIES = ['parking', 'cctv', 'changingRoom', 'powerBackup', 'drinkingWater', 'washroom'] as const;
 export type Amenity = 'parking' | 'cctv' | 'changingRoom' | 'powerBackup' | 'drinkingWater' | 'washroom';
 
 export type VenueSport = {
