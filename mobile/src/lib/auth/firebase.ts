@@ -54,7 +54,7 @@ function toAuthError(e: unknown): AuthError {
 }
 
 function toUser(u: User): AuthUser {
-  return { uid: u.uid, phoneNumber: u.phoneNumber, email: u.email, displayName: u.displayName };
+  return { uid: u.uid, phoneNumber: u.phoneNumber, email: u.email, displayName: u.displayName, anonymous: u.isAnonymous };
 }
 
 export const firebaseAuthService: AuthService = {
@@ -97,6 +97,11 @@ export const firebaseAuthService: AuthService = {
       }
       throw toAuthError(e);
     }
+  },
+
+  async signInAnonymously() {
+    const { getAuth, signInAnonymously } = fb();
+    await signInAnonymously(getAuth());
   },
 
   onUserChanged(listener) {

@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 import { db, isSynced, limit } from '@/lib/supabase';
 import { useBookings, type NewBooking } from '@/stores/bookings';
+import { useSession } from '@/stores/session';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -66,6 +67,8 @@ export async function saveBooking(uid: string, b: NewBooking): Promise<SaveResul
     paid: b.paid,
     coupon: b.coupon,
     method: b.method,
+    // Test phone sign-ins have no phone number in their token; the database uses this one only in that case.
+    mobile: useSession.getState().user?.phoneNumber ?? undefined,
   };
   const { data, error } = await db().rpc('create_booking', { p }).abortSignal(limit());
   if (!error) {

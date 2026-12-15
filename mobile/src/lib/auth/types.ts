@@ -4,6 +4,8 @@ export type AuthUser = {
   phoneNumber: string | null;
   email: string | null;
   displayName: string | null;
+  /** A Firebase account with no phone or Google behind it (test phone sign-ins in dev builds). */
+  anonymous?: boolean;
 };
 
 export type GoogleSignInResult = 'success' | 'cancelled';
@@ -14,6 +16,8 @@ export interface AuthService {
   /** Confirms the OTP for the most recent sendCode() call. */
   confirmCode(code: string): Promise<void>;
   signInWithGoogle(): Promise<GoogleSignInResult>;
+  /** Creates a Firebase account with no identity (needs the Anonymous provider enabled in Firebase). Optional: mocks don't have it. */
+  signInAnonymously?(): Promise<void>;
   /** Fires immediately with the current user, then on every change (incl. Android SMS auto-verify). */
   onUserChanged(listener: (user: AuthUser | null) => void): () => void;
   getIdToken(forceRefresh?: boolean): Promise<string | null>;
