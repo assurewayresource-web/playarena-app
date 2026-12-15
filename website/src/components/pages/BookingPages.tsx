@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -14,8 +13,9 @@ import { parseDateKey } from '@/lib/booking/useHold';
 import { INDIAN_MOBILE, normalizeMobileInput, slotRange } from '@/lib/format';
 import { useMyBooking } from '@/lib/useMyBooking';
 import { useNow } from '@/lib/useNow';
-import { getVenue } from '@/lib/venues/catalog';
-import { venueRules } from '@/lib/venues/rules';
+import { directionsUrl, getVenue } from '@/lib/venues/catalog';
+import { RULES } from '@/lib/venues/rules';
+import { cancelMyBooking } from '@/lib/live';
 import { bookingPhase, bookingStart, refundStage, useBookings, type Booking } from '@/stores/bookings';
 
 import { SportBadge } from '../Checkout';
@@ -24,6 +24,7 @@ import { CancellationTable, Empty, Field, inputClass, Modal, ResultCard } from '
 import { bookHref } from '../VenueCard';
 import { Button, ButtonLink, Card, FieldError, Pill } from '../ui';
 import { RateDialog, Stars } from './Rating';
+import { Photo } from '../Photo';
 
 export const CANCEL_REASONS = ['changeOfPlans', 'health', 'weather', 'otherVenue', 'mistake', 'other'] as const;
 
@@ -126,8 +127,8 @@ export function BookingDetails() {
   const phase = bookingPhase(b, now);
   const start = bookingStart(b);
   const terms = cancelTerms(b.paid, start, now);
-  const rules = venueRules(b.venueId);
-  const directions = v ? `https://www.google.com/maps/dir/?api=1&destination=${v.lat},${v.lng}` : null;
+  const rules = RULES;
+  const directions = v ? directionsUrl(v) : null;
   const facts: [string, string][] = [
     [t('web.details.date'), longDate(parseDateKey(b.date), t, lang)],
     [t('web.details.time'), slotRange(b.startHour, b.hours)],
@@ -150,7 +151,7 @@ export function BookingDetails() {
       <div className="mt-4 grid items-start gap-6 lg:grid-cols-[1fr_360px]">
         <Card className="min-w-0 overflow-hidden">
           <div className="relative h-44">
-            <Image src={venuePhoto(b)} alt="" fill sizes="(min-width: 1024px) 800px, 100vw" className="object-cover" />
+            <Photo src={venuePhoto(b)} alt="" fill sizes="(min-width: 1024px) 800px, 100vw" className="object-cover" />
           </div>
           <div className="flex flex-col gap-5 p-5 md:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -230,7 +231,7 @@ export function BookingDetails() {
           </div>
         </Card>
 
-        <aside className="flex min-w-0 flex-col gap-3">
+        <aside className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-[88px]">
           {b.status === 'confirmed' && (
             <ButtonLink href={`/booking/${b.id}/ticket`}>
               <Icon name="download" size={18} /> {t('web.details.ticket')}
@@ -290,19 +291,24 @@ export function BookingDetails() {
 function CancelDialog({ booking: b, onClose }: { booking: Booking; onClose: () => void }) {
   const { t, lang } = useT();
   const router = useRouter();
-  const cancel = useBookings((s) => s.cancel);
   const now = useNow(30_000);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [reason, setReason] = useState<(typeof CANCEL_REASONS)[number]>('changeOfPlans');
   const start = bookingStart(b);
   const terms = cancelTerms(b.paid, start, now);
   const days = REFUND_DAYS[b.method];
 
-  const confirm = () => {
+  const confirm = async () => {
     // Re-check at the moment of confirming: the tier may have changed while the dialog was open.
     const fresh = cancelTerms(b.paid, start, new Date());
-    if (!fresh.allowed) return;
-    // TODO(backend): `cancel-booking` Edge Function computes the charge and calls the Razorpay Refund API (§5.3).
-    cancel(b.id, reason, fresh);
+    if (!fresh.allowed || busy) return;
+    setBusy(true);
+    setFailed(false);
+    // The database's `cancel_booking` computes the charge from the admin's rules. TODO(payments): Razorpay Refund API (§5.3).
+    const done = await cancelMyBooking(b, reason, fresh);
+    setBusy(false);
+    if (!done) return setFailed(true);
     router.replace(`/booking/${b.id}/cancelled`);
   };
 
@@ -357,11 +363,16 @@ function CancelDialog({ booking: b, onClose }: { booking: Booking; onClose: () =
           {t('web.cancel.tooLate')}
         </p>
       )}
+      {failed && (
+        <p role="alert" className="mt-4 rounded-xl bg-error-bg p-3.5 text-[14px] font-semibold text-error">
+          {t('web.cancel.failed')}
+        </p>
+      )}
       <div className="mt-5 flex flex-col gap-3 sm:flex-row">
         <Button variant="outline" className="sm:flex-1" onClick={onClose}>
           {t('web.cancel.keep')}
         </Button>
-        <Button variant="danger" className="sm:flex-1" onClick={confirm} disabled={!terms.allowed}>
+        <Button variant="danger" className="sm:flex-1" onClick={() => void confirm()} disabled={!terms.allowed || busy}>
           {t('web.cancel.confirm')}
         </Button>
       </div>
@@ -431,8 +442,8 @@ export function BookingCancelled() {
     [t('web.cancelled.expected'), longDate(parseDateKey(r.expectedBy), t, lang)],
   ];
   return (
-    <ResultCard tone="success" title={t('web.cancelled.title')}>
-      <p className="text-muted">{t('web.cancelled.body', { amount: formatRupees(r.amount) })}</p>
+    <ResultCard tone="success" title={b.cancelledBy === 'venue' ? t('web.cancelled.byVenueTitle') : t('web.cancelled.title')}>
+      <p className="text-muted">{b.cancelledBy === 'venue' ? t('web.cancelled.byVenueBody', { amount: formatRupees(r.amount) }) : t('web.cancelled.body', { amount: formatRupees(r.amount) })}</p>
       <dl className="flex w-full flex-col gap-2.5 rounded-2xl bg-bg3 p-5 text-left text-[14px]">
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-3">

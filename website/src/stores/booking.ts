@@ -3,8 +3,10 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { SportCode } from '@/lib/profile';
 
-/** §6: a slot is held for 10 minutes during checkout. */
-export const HOLD_MINUTES = 10;
+import { RULES } from '@/lib/venues/rules';
+
+/** Minutes a slot is held during checkout (admin-set; §6 default 10). */
+export const holdMinutes = () => RULES.holdMinutes;
 
 export type Hold = {
   venueId: string;
@@ -19,7 +21,8 @@ export type Hold = {
   expiresAt: number;
 };
 
-export type PayFailure = { reason: 'declined' | 'upiTimeout' | 'upiDeclined'; ref: string; amount: number };
+/** Why Payment failed: the gateway said no, or the database refused the booking (slot taken, daily limit, coupon, window). */
+export type PayFailure = { reason: 'declined' | 'upiTimeout' | 'upiDeclined' | 'taken' | 'limit' | 'coupon' | 'window' | 'failed'; ref: string; amount: number };
 
 type BookingState = {
   hold: Hold | null;
@@ -28,6 +31,8 @@ type BookingState = {
   equipment: Record<string, boolean>;
   /** Coupon code applied on Payment (one per booking). */
   coupon: string | null;
+  /** False until the player picks or removes a coupon; until then PLAY10 is offered automatically (as in the app). */
+  couponChosen: boolean;
   /** Boxing under 18 (§6): guardian name + mobile asked at review. */
   guardian: { name: string; mobile: string } | null;
   /** Last failed payment, for the Payment failed page. */
@@ -56,9 +61,10 @@ export const useBooking = create<BookingState>()(
       players: 1,
       equipment: {},
       coupon: null,
+      couponChosen: false,
       guardian: null,
       failure: null,
-      setCoupon: (coupon) => set({ coupon }),
+      setCoupon: (coupon) => set({ coupon, couponChosen: true }),
       setGuardian: (guardian) => set({ guardian }),
       setFailure: (failure) => set({ failure }),
       placeHold: (hold, players) => {
@@ -74,10 +80,11 @@ export const useBooking = create<BookingState>()(
         const unchanged =
           same && prev.startHour === hold.startHour && prev.hours === hold.hours && prev.expiresAt > Date.now();
         set({
-          hold: { ...hold, expiresAt: unchanged ? prev.expiresAt : Date.now() + HOLD_MINUTES * 60_000 },
+          hold: { ...hold, expiresAt: unchanged ? prev.expiresAt : Date.now() + RULES.holdMinutes * 60_000 },
           players: same ? get().players : players,
           equipment: same ? get().equipment : {},
           coupon: same ? get().coupon : null,
+          couponChosen: same ? get().couponChosen : false,
           guardian: same ? get().guardian : null,
           failure: null,
         });
@@ -90,7 +97,7 @@ export const useBooking = create<BookingState>()(
       },
       setPlayers: (players) => set({ players }),
       toggleEquipment: (id) => set((s) => ({ equipment: { ...s.equipment, [id]: !s.equipment[id] } })),
-      release: () => set({ hold: null, equipment: {}, coupon: null, guardian: null, failure: null }),
+      release: () => set({ hold: null, equipment: {}, coupon: null, couponChosen: false, guardian: null, failure: null }),
     }),
     { name: 'playarena.web.booking', storage: createJSONStorage(() => sessionStorage) },
   ),

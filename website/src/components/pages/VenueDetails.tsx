@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -10,13 +9,17 @@ import { useAccess } from '@/lib/access';
 import { formatHour } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 import { nextFreeHour } from '@/lib/venues/availability';
-import { getVenue, venueGallery, type Amenity } from '@/lib/venues/catalog';
+import { directionsUrl, getVenue, venueGallery, KNOWN_AMENITIES, type Amenity } from '@/lib/venues/catalog';
+import { useDiscover } from '@/stores/discover';
 
 import { Icon, type IconName } from '../Icon';
 import { bookHref, isOpenNow } from '../VenueCard';
 import { ButtonLink, Card, Chip, Pill, Rating } from '../ui';
 import { CancellationTable } from '../Overlay';
 import { NotFoundBlock } from './NotFoundBlock';
+import { Photo } from '../Photo';
+
+const isKnownAmenity = (a: string): a is Amenity => (KNOWN_AMENITIES as readonly string[]).includes(a);
 
 const AMENITY_ICONS: Record<Amenity, IconName> = {
   parking: 'parking',
@@ -46,7 +49,7 @@ export function VenueDetails() {
   const open = isOpenNow(venue, now);
   const unitName = (n: number) => t(`venueDetail.unit_${sport.code}`, { n });
   const about = ta ? sport.aboutTa : sport.aboutEn;
-  const directions = `https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`;
+  const directions = directionsUrl(venue);
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 pt-5 md:px-8">
@@ -65,13 +68,16 @@ export function VenueDetails() {
       {/* Gallery: one large photo plus up to four small ones. */}
       <div className={`mt-3 grid h-[220px] gap-2 overflow-hidden rounded-2xl sm:h-[300px] ${photos.length > 1 ? 'sm:grid-cols-[2fr_1fr]' : ''}`}>
         <div className="relative">
-          <Image src={photos[0]} alt={name} fill priority sizes="(min-width: 640px) 66vw, 100vw" className="object-cover" />
+          <Photo src={photos[0]} alt={name} fill priority sizes="(min-width: 640px) 66vw, 100vw" className="object-cover" />
         </div>
         {photos.length > 1 && (
           <div className="hidden grid-cols-2 gap-2 sm:grid">
             {photos.slice(1, 5).map((p, i) => (
-              <div key={p} className={`relative ${photos.length - 1 === 1 ? 'col-span-2 row-span-2' : photos.length - 1 === 2 ? 'row-span-2' : photos.length - 1 === 3 && i === 2 ? 'col-span-2' : ''}`}>
-                <Image src={p} alt="" fill sizes="25vw" className="object-cover" />
+              <div
+                key={p}
+                className={`relative ${photos.length - 1 === 1 ? 'col-span-2 row-span-2' : photos.length - 1 === 2 ? 'row-span-2' : photos.length - 1 === 3 && i === 2 ? 'col-span-2' : ''}`}
+              >
+                <Photo src={p} alt="" fill sizes="25vw" className="object-cover" />
               </div>
             ))}
           </div>
@@ -82,8 +88,9 @@ export function VenueDetails() {
         <div className="flex flex-col gap-6">
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-[28px] font-extrabold sm:text-[32px]">{name}</h1>
+              <h1 className="text-2xl font-extrabold break-words sm:text-[28px] sm:text-[32px]">{name}</h1>
               <Pill tone={open ? 'success' : 'error'}>{open ? t('venueDetail.openNow', { time: formatHour(venue.closes) }) : t('venueDetail.closedNow', { time: formatHour(venue.opens) })}</Pill>
+              <FavouriteButton venueId={venue.id} name={name} />
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
               <Rating rating={venue.rating} count={venue.ratingCount} />
@@ -97,7 +104,14 @@ export function VenueDetails() {
           {venue.sports.length > 1 && (
             <div role="tablist" aria-label={t('search.filterSport')} className="flex flex-wrap gap-2">
               {venue.sports.map((s) => (
-                <Chip key={s.code} role="tab" aria-selected={s.code === sport.code} aria-pressed={undefined} selected={s.code === sport.code} onClick={() => router.replace(`/venue/${venue.id}?sport=${s.code}`, { scroll: false })}>
+                <Chip
+                  key={s.code}
+                  role="tab"
+                  aria-selected={s.code === sport.code}
+                  aria-pressed={undefined}
+                  selected={s.code === sport.code}
+                  onClick={() => router.replace(`/venue/${venue.id}?sport=${s.code}`, { scroll: false })}
+                >
                   {t(`sports.${s.code}`)}
                 </Chip>
               ))}
@@ -144,7 +158,13 @@ export function VenueDetails() {
                 <ul className="mt-2.5 flex flex-wrap gap-2">
                   {venue.amenities.map((a) => (
                     <li key={a} className="inline-flex items-center gap-1.5 rounded-full border border-line2 px-3 py-1.5 text-[13px] font-semibold">
-                      <Icon name={AMENITY_ICONS[a]} size={16} /> {t(`venueDetail.amenities.${a}`)}
+                      {isKnownAmenity(a) ? (
+                        <>
+                          <Icon name={AMENITY_ICONS[a]} size={16} /> {t(`venueDetail.amenities.${a}`)}
+                        </>
+                      ) : (
+                        a
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -203,5 +223,23 @@ export function VenueDetails() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** The heart on the app's venue page (screens 17–18); the list is on Account → Favourites. */
+function FavouriteButton({ venueId, name }: { venueId: string; name: string }) {
+  const { t } = useT();
+  const saved = useDiscover((s) => s.favourites.includes(venueId));
+  const toggle = useDiscover((s) => s.toggleFavourite);
+  return (
+    <button
+      type="button"
+      aria-pressed={saved}
+      aria-label={t(saved ? 'web.venue.unsave' : 'web.venue.save', { name })}
+      onClick={() => toggle(venueId)}
+      className={`ml-auto flex size-10 items-center justify-center rounded-full border transition-colors ${saved ? 'border-error/30 bg-error-bg text-error' : 'border-line2 text-muted hover:text-ink'}`}
+    >
+      <Icon name="heart" size={20} className={saved ? 'fill-current' : ''} />
+    </button>
   );
 }

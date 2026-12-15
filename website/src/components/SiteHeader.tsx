@@ -9,6 +9,7 @@ import { useT } from '@/i18n';
 import { formatE164, initials } from '@/lib/format';
 import { CITY, getLocation } from '@/lib/location/catalog';
 import { useProfileStore } from '@/stores/profile';
+import { useLive } from '@/lib/live';
 import { useSession } from '@/stores/session';
 import { useNotifications } from '@/stores/notifications';
 import { useSettings } from '@/stores/settings';
@@ -31,11 +32,12 @@ export function activeSection(pathname: string): string | null {
   return null;
 }
 
-export function Logo() {
+/** `compact`: the word mark hides on very narrow phones so the signed-in top bar still fits. */
+export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <span className="flex items-center gap-2.5 text-xl font-extrabold tracking-tight">
       <Image src="/images/tn-emblem.png" alt="" width={36} height={36} className="size-9" priority />
-      PlayArena
+      <span className={compact ? 'max-[400px]:hidden' : undefined}>PlayArena</span>
     </span>
   );
 }
@@ -89,6 +91,7 @@ function usePopover() {
 const MENU_ITEMS: { href: string; key: string; icon: IconName }[] = [
   { href: '/account', key: 'web.nav.account', icon: 'user' },
   { href: '/bookings', key: 'web.nav.bookings', icon: 'ticket' },
+  { href: '/account/favourites', key: 'web.account.menu.favourites', icon: 'heart' },
   { href: '/account/payments', key: 'web.account.menu.payments', icon: 'file' },
   { href: '/account/settings', key: 'web.account.menu.settings', icon: 'cog' },
   { href: '/account/help', key: 'web.account.menu.help', icon: 'phone' },
@@ -98,6 +101,7 @@ function AccountMenu({ name, phone }: { name: string; phone: string | null }) {
   const { t } = useT();
   const router = useRouter();
   const signOut = useSession((s) => s.signOut);
+  const isAdmin = useLive((s) => s.isAdmin);
   const { open, setOpen, ref } = usePopover();
 
   return (
@@ -113,7 +117,7 @@ function AccountMenu({ name, phone }: { name: string; phone: string | null }) {
         {initials(name) || <Icon name="user" size={18} />}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-12 z-40 w-60 rounded-2xl border border-line2 bg-white p-2 shadow-xl">
+        <div role="menu" className="absolute right-0 top-12 z-40 w-64 rounded-2xl border border-line2 bg-white p-2 shadow-xl">
           <div className="px-3 py-2.5">
             <div className="truncate font-bold">{name}</div>
             {phone && <div className="text-[12px] text-muted">{formatE164(phone)}</div>}
@@ -124,6 +128,15 @@ function AccountMenu({ name, phone }: { name: string; phone: string | null }) {
               <Icon name={m.icon} size={17} /> {t(m.key)}
             </Link>
           ))}
+          {isAdmin && (
+            <>
+              <div className="my-1 h-px bg-line" />
+              {/* Web page 24: admins (rows in the `admins` table) also see "Switch to admin". */}
+              <Link role="menuitem" href="/admin" replace onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-bold text-primary hover:bg-primary50">
+                <Icon name="swap" size={17} /> {t('web.nav.switchToAdmin')}
+              </Link>
+            </>
+          )}
           <div className="my-1 h-px bg-line" />
           <button
             role="menuitem"
@@ -170,7 +183,7 @@ function Bell({ uid }: { uid: string }) {
         )}
       </button>
       {open && (
-        <div role="dialog" aria-label={t('web.account.menu.notifications')} className="absolute top-12 right-0 z-40 w-[min(360px,calc(100vw-2rem))] rounded-2xl border border-line2 bg-white p-2 shadow-xl">
+        <div role="dialog" aria-label={t('web.account.menu.notifications')} className="absolute top-12 right-0 z-40 w-[360px] rounded-2xl max-sm:fixed max-sm:inset-x-3 max-sm:top-[68px] max-sm:w-auto border border-line2 bg-white p-2 shadow-xl">
           <p className="px-3 py-2 font-bold">{t('web.account.menu.notifications')}</p>
           {mine.length === 0 ? (
             <p className="px-3 pb-3 text-[14px] text-muted">{t('web.notifications.empty')}</p>
@@ -223,12 +236,12 @@ export function SiteHeader({ minimal = false }: { minimal?: boolean }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur print:hidden">
-      <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-4 px-4 md:h-[68px] md:gap-9 md:px-8">
+      <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-2 px-4 sm:gap-4 md:h-[68px] md:gap-5 md:px-8 xl:gap-9">
         <Link href={signedIn ? '/home' : '/'} aria-label="PlayArena">
-          <Logo />
+          <Logo compact={signedIn} />
         </Link>
         {signedIn && (
-          <nav aria-label="Main" className="hidden gap-7 text-[15px] font-semibold md:flex">
+          <nav aria-label="Main" className="hidden gap-5 text-[15px] font-semibold whitespace-nowrap md:flex lg:gap-7">
             {NAV.map((n) => (
               <Link key={n.href} href={n.href} aria-current={section === n.href ? 'page' : undefined} className={section === n.href ? 'text-primary' : 'text-muted hover:text-ink'}>
                 {t(n.key)}
@@ -241,28 +254,29 @@ export function SiteHeader({ minimal = false }: { minimal?: boolean }) {
           <Link
             href="/location?from=home"
             aria-label={t('web.nav.changeLocation')}
-            className="hidden items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-semibold hover:bg-bg3 lg:flex"
+            className="hidden items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-semibold whitespace-nowrap hover:bg-bg3 lg:flex"
           >
             <Icon name="pin" size={18} className="text-primary" />
-            <span className="font-medium text-muted">{CITY[lang]} ·</span>
+            <span className="font-medium text-muted max-xl:hidden">{CITY[lang]} ·</span>
             {lang === 'ta' ? location.nameTa : location.nameEn}
             <Icon name="down" size={16} />
           </Link>
         )}
-        <LanguageSwitch />
+        <span className="sm:hidden">
+          <LanguageSwitch compact />
+        </span>
+        <span className="max-sm:hidden">
+          <LanguageSwitch />
+        </span>
         {user && signedIn && <Bell uid={user.uid} />}
         {user && profile ? (
           <AccountMenu name={profile.fullName} phone={user.phoneNumber} />
         ) : (
           !minimal && (
-            <>
-              <Link href="/signin" className="hidden font-bold hover:text-primary sm:block">
-                {t('web.nav.signIn')}
-              </Link>
-              <ButtonLink href="/signin" size="sm" className="max-sm:hidden">
-                {t('web.nav.getStarted')}
-              </ButtonLink>
-            </>
+            // One button: signing in and signing up are the same step (a new number goes on to Create profile).
+            <ButtonLink href="/signin" size="sm" className="shrink-0">
+              {t('web.nav.signIn')}
+            </ButtonLink>
           )
         )}
       </div>

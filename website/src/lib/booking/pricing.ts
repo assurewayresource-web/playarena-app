@@ -21,7 +21,12 @@ const rupees = (paise: number) => Math.round(paise / 100);
  * GST is rounded to the nearest rupee so the shown lines always add up to the shown total (§6.1 rounding).
  */
 export function quote(pricePerHour: number, hours: number, equipment: QuoteLine[] = []): Quote {
-  const court = pricePerHour * hours * 100;
+  return quoteHours(Array.from({ length: hours }, () => pricePerHour), equipment);
+}
+
+/** Same, with one ₹ price per booked hour (time-based price rules, web page 33). */
+export function quoteHours(hourly: number[], equipment: QuoteLine[] = []): Quote {
+  const court = hourly.reduce((sum, p) => sum + p, 0) * 100;
   const equip = equipment.reduce((sum, l) => sum + l.unitPrice * l.qty * 100, 0);
   const gst = rupees(((court + equip) * GST_PERCENT) / 100) * 100;
   return { court, equipment: equip, gst, total: court + equip + gst };

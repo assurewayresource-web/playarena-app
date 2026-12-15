@@ -51,7 +51,7 @@ function Missing() {
 
 function Brand({ right }: { right: ReactNode }) {
   return (
-    <header className="flex items-start justify-between gap-4 border-b border-line pb-5">
+    <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
       <span className="flex items-center gap-2.5 text-xl font-extrabold">
         <Image src="/images/tn-emblem.png" alt="" width={36} height={36} /> PlayArena
       </span>

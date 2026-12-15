@@ -28,7 +28,7 @@ export function OtpBoxes({
   };
 
   return (
-    <div role="group" aria-label={label} className="flex gap-2">
+    <div role="group" aria-label={label} className="flex w-full max-w-[22rem] gap-1.5 sm:gap-2">
       {Array.from({ length: OTP_LENGTH }, (_, i) => (
         <input
           key={i}
@@ -58,7 +58,7 @@ export function OtpBoxes({
             } else if (e.key === 'ArrowLeft') focus(i - 1);
             else if (e.key === 'ArrowRight') focus(i + 1);
           }}
-          className={`h-14 w-12 rounded-xl border text-center text-2xl font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary50 ${
+          className={`h-14 w-0 min-w-0 flex-1 rounded-xl border text-center text-2xl font-bold outline-none focus:border-primary focus:ring-4 focus:ring-primary50 ${
             invalid ? 'border-error' : 'border-line2'
           }`}
         />

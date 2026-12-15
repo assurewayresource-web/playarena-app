@@ -38,9 +38,6 @@ export function Landing() {
               <ButtonLink href="/signin" size="lg">
                 {t('web.landing.findCourt')} <Icon name="right" size={18} />
               </ButtonLink>
-              <ButtonLink href="/signin" size="lg" variant="outline">
-                {t('web.landing.haveAccount')}
-              </ButtonLink>
             </div>
             <ul className="mt-2 flex flex-wrap gap-2" aria-label="Sports">
               {SPORT_CODES.map((code) => (

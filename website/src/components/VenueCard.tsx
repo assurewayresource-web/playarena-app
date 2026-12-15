@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 
 import { useT } from '@/i18n';
@@ -9,6 +8,7 @@ import type { Venue, VenueSport } from '@/lib/venues/catalog';
 
 import { Icon } from './Icon';
 import { Rating } from './ui';
+import { Photo } from './Photo';
 
 export function venueHref(venueId: string, sport: string) {
   return `/venue/${venueId}?sport=${sport}`;
@@ -52,9 +52,9 @@ export function VenueCard({
   const meta = [showDistance ? `${venue.distanceKm} km` : null, t(venue.indoor ? 'venue.indoor' : 'venue.outdoor'), t(`venue.${sport.code}`, { count: sport.units })].filter(Boolean).join(' · ');
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white">
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white transition duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-lg hover:shadow-ink/5">
       <Link href={venueHref(venue.id, sport.code)} className="group relative block h-44">
-        <Image src={venue.photos[sport.code] ?? venue.cover} alt="" fill sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
+        <Photo src={venue.photos[sport.code] ?? venue.cover} alt="" fill sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-300 group-hover:scale-[1.02]" />
       </Link>
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div className="flex items-center justify-between gap-2">

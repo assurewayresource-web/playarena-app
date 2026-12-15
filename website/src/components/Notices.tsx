@@ -16,6 +16,8 @@ export const NOTICE_ICONS: Record<string, IconName> = {
   refundStarted: 'rupee',
   reminder: 'clock',
   welcomeOffer: 'tag',
+  venueCancelled: 'alert',
+  ticketReply: 'chat',
 };
 
 /**

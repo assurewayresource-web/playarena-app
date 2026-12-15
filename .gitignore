@@ -1,0 +1,5 @@
+# macOS
+.DS_Store
+
+# Reference PDFs and brief: kept out of this public repo
+/resources/

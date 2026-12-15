@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -9,7 +8,8 @@ import { useT } from '@/i18n';
 import { useAccess } from '@/lib/access';
 import { formatHour } from '@/lib/format';
 import { DEFAULT_FILTERS, effectiveFilters, isSportFilter, parseQuery, type SearchFilters, type When } from '@/lib/search/query';
-import { dayOffsetFor, searchVenues, type SearchHit } from '@/lib/search/results';
+import { dayOffsetFor, searchEvents, searchVenues, type SearchHit } from '@/lib/search/results';
+import { useLive } from '@/lib/live';
 import { SPORT_CODES } from '@/lib/profile';
 import { useNow } from '@/lib/useNow';
 import { dateKey, dayFrom, type DayPart } from '@/lib/venues/availability';
@@ -18,8 +18,10 @@ import { useDiscover } from '@/stores/discover';
 import { Icon } from '../Icon';
 import { bookHref, venueHref } from '../VenueCard';
 import { Button, Card, Chip, Rating, Segmented } from '../ui';
+import { EventCard } from '../EventCard';
+import { Photo } from '../Photo';
 
-const WHENS: When[] = ['today', 'tomorrow', 'weekend'];
+const WHENS: When[] = ['today', 'tomorrow', 'weekend', 'nextWeek'];
 const PARTS: (DayPart | 'any')[] = ['any', 'morning', 'afternoon', 'evening'];
 
 function readFilters(params: URLSearchParams): SearchFilters {
@@ -37,9 +39,9 @@ function ResultRow({ hit, date }: { hit: SearchHit; date: string }) {
   const { t, lang } = useT();
   const { venue, sport, slots } = hit;
   return (
-    <Card className="flex flex-col gap-4 p-3.5 sm:flex-row sm:gap-5">
+    <Card className="group flex flex-col gap-4 p-3.5 sm:flex-row sm:gap-5 transition duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-lg hover:shadow-ink/5">
       <Link href={venueHref(venue.id, sport.code)} className="relative block h-40 shrink-0 overflow-hidden rounded-xl sm:h-[150px] sm:w-[260px]">
-        <Image src={venue.photos[sport.code] ?? venue.cover} alt="" fill sizes="260px" className="object-cover" />
+        <Photo src={venue.photos[sport.code] ?? venue.cover} alt="" fill sizes="260px" className="object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.03]" />
       </Link>
       <div className="flex flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-3">
@@ -85,6 +87,7 @@ export function Search() {
   const addRecent = useDiscover((s) => s.addRecent);
   const removeRecent = useDiscover((s) => s.removeRecent);
 
+  const liveEvents = useLive((s) => s.events);
   const q = params.get('q') ?? '';
   const sortByPrice = params.get('sort') === 'price';
   const chips = readFilters(params);
@@ -115,6 +118,8 @@ export function Search() {
   const parsed = parseQuery(q);
   const filters = effectiveFilters(chips, parsed);
   const hits = searchVenues(profile.locationId, filters, parsed, now, sortByPrice);
+  // Tournaments and events on the chosen day(s); hidden while searching for a venue by name (same as the app).
+  const events = parsed.words.length ? [] : searchEvents(profile.locationId, filters, liveEvents, now);
   const date = dateKey(dayFrom(now, dayOffsetFor(filters.when, now)));
   const activeCount = (chips.sport !== 'all' ? 1 : 0) + (chips.when !== 'today' ? 1 : 0) + (chips.part !== 'any' ? 1 : 0);
 
@@ -234,9 +239,19 @@ export function Search() {
               ]}
             />
           </div>
+          {events.length > 0 && (
+            <>
+              <h2 className="font-bold">{t('search.events')}</h2>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {events.map((e) => (
+                  <EventCard key={e.id} event={e} />
+                ))}
+              </div>
+            </>
+          )}
           {hits.length ? (
             hits.map((hit) => <ResultRow key={`${hit.venue.id}-${hit.sport.code}`} hit={hit} date={date} />)
-          ) : (
+          ) : events.length ? null : (
             <Card className="flex flex-col items-center gap-2 p-10 text-center">
               <p className="text-lg font-bold">{t('search.noResults')}</p>
               <p className="text-muted">{t('search.noResultsHint')}</p>

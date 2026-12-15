@@ -17,7 +17,7 @@ export type Notice = {
   ref?: string;
 };
 
-type NewNotice = Omit<Notice, 'id' | 'at' | 'read'> & { read?: boolean };
+type NewNotice = Omit<Notice, 'id' | 'at' | 'read'> & { read?: boolean; at?: number };
 
 type NotificationsState = {
   items: Notice[];
@@ -27,8 +27,9 @@ type NotificationsState = {
 };
 
 /**
- * In-app notifications (web page 27 and the bell in the top bar), kept in this browser.
- * TODO(backend): a `notifications` table written by the Edge Functions (§9); push goes to the mobile app only.
+ * In-app notifications (web page 27 and the bell in the top bar), kept in this browser. Notices the venue's team caused
+ * (a booking they cancelled, a reply to a ticket) come from the shared `notifications` table (`refreshLive`).
+ * Push goes to the mobile app only.
  */
 export const useNotifications = create<NotificationsState>()(
   persist(
@@ -36,8 +37,8 @@ export const useNotifications = create<NotificationsState>()(
       items: [],
       push: (n) => {
         if (n.ref && get().items.some((x) => x.uid === n.uid && x.ref === n.ref)) return;
-        const item: Notice = { ...n, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: Date.now(), read: n.read ?? false };
-        set((s) => ({ items: [item, ...s.items].slice(0, 200) }));
+        const item: Notice = { ...n, id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, at: n.at ?? Date.now(), read: n.read ?? false };
+        set((s) => ({ items: [item, ...s.items].sort((a, b) => b.at - a.at).slice(0, 200) }));
       },
       markRead: (id) => set((s) => ({ items: s.items.map((x) => (x.id === id ? { ...x, read: true } : x)) })),
       markAllRead: (uid) => set((s) => ({ items: s.items.map((x) => (x.uid === uid ? { ...x, read: true } : x)) })),

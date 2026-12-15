@@ -13,10 +13,12 @@ import { formatRupees } from '@/lib/booking/pricing';
 import { useCheckout, type Checkout } from '@/lib/booking/useCheckout';
 import { useHoldSeconds } from '@/lib/booking/useHold';
 import { formatCountdown } from '@/lib/format';
+import { placeBooking } from '@/lib/live';
 import { useNow } from '@/lib/useNow';
 import { useBooking } from '@/stores/booking';
-import { newPaymentId, useBookings } from '@/stores/bookings';
+import { newPaymentId } from '@/stores/bookings';
 
+import { useCouponText } from '../CouponText';
 import { HoldPill, PriceLines, SportBadge, Stepper, type SummaryLine } from '../Checkout';
 import { Icon, type IconName } from '../Icon';
 import { bookHref } from '../VenueCard';
@@ -74,7 +76,6 @@ export function Payment() {
   const guardian = useBooking((s) => s.guardian);
   const setFailure = useBooking((s) => s.setFailure);
   const release = useBooking((s) => s.release);
-  const add = useBookings((s) => s.add);
   const now = useNow(60_000);
 
   const [method, setMethod] = useState<PayMethod>('upi');
@@ -85,9 +86,9 @@ export function Payment() {
   const [errors, setErrors] = useState<Errors>({});
   const [couponOpen, setCouponOpen] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
-  const [stage, setStage] = useState<'idle' | 'upi' | 'processing' | 'done'>('idle');
+  const [stage, setStage] = useState<'idle' | 'upi' | 'processing' | 'saving' | 'done'>('idle');
 
-  function finish(result: 'ok' | 'declined' | 'upiDeclined' | 'upiTimeout') {
+  async function finish(result: 'ok' | 'declined' | 'upiDeclined' | 'upiTimeout') {
     if (!checkout) return;
     // §5.2 step 10: paid after the hold ran out → in the real system the payment is refunded in full; here it just fails.
     if (result !== 'ok' || (useBooking.getState().hold?.expiresAt ?? 0) <= Date.now()) {
@@ -97,8 +98,9 @@ export function Payment() {
       return;
     }
     const methodLabel = method === 'upi' ? upi.trim() : method === 'card' ? `•••• ${card.number.replace(/\D/g, '').slice(-4)}` : bank;
-    const { hold: h, sport, items, quote: q } = checkout;
-    const booking = add({
+    const { hold: h, items, quote: q } = checkout;
+    setStage('saving');
+    const placed = await placeBooking({
       uid: checkout.uid,
       venueId: h.venueId,
       sport: h.sport,
@@ -108,7 +110,7 @@ export function Payment() {
       hours: h.hours,
       players: checkout.players,
       equipment: items.map((i) => ({ id: i.item.id, qty: i.qty, price: i.item.price })),
-      pricePerHour: sport.price,
+      pricePerHour: Math.round(q.court / 100 / h.hours),
       courtTotal: q.court,
       equipmentTotal: q.equipment,
       gst: q.gst,
@@ -119,13 +121,20 @@ export function Payment() {
       methodLabel,
       ...(guardian ? { guardian } : {}),
     });
+    if ('problem' in placed) {
+      // TODO(payments): with Razorpay the captured payment is refunded in full here (§5.2 step 10).
+      setFailure({ reason: placed.problem, ref: `${newPaymentId()} · ${placed.problem.toUpperCase()}`, amount: checkout.payable });
+      setStage('idle');
+      router.push('/book/pay/failed');
+      return;
+    }
     setStage('done');
     release();
-    router.replace(`/booking/${booking.id}/confirmed`);
+    router.replace(`/booking/${placed.booking.id}/confirmed`);
   }
 
   // Card and net banking: the mock gateway answers after a moment.
-  const onGatewayAnswer = useEffectEvent(() => finish(card.number.replace(/\D/g, '') === DECLINED_CARD ? 'declined' : 'ok'));
+  const onGatewayAnswer = useEffectEvent(() => void finish(card.number.replace(/\D/g, '') === DECLINED_CARD ? 'declined' : 'ok'));
   useEffect(() => {
     if (stage !== 'processing') return;
     const id = setTimeout(onGatewayAnswer, 1500);
@@ -133,7 +142,7 @@ export function Payment() {
   }, [stage]);
 
   if (!ready) return null;
-  if (stage === 'done') return <Waiting text={t('web.pay.confirming')} />;
+  if (stage === 'done' || stage === 'saving') return <Waiting text={t('web.pay.confirming')} />;
   if (!checkout || !hold) {
     return (
       <Empty title={t('web.pay.noHoldTitle')} body={t('web.pay.noHoldBody')}>
@@ -172,7 +181,7 @@ export function Payment() {
           <p className="mt-1 text-[13px] text-muted">
             {venueName} · {t(`sports.${hold.sport}`)}
           </p>
-          <h1 className="text-[28px] font-extrabold">{t('web.pay.title')}</h1>
+          <h1 className="text-2xl font-extrabold break-words sm:text-[28px]">{t('web.pay.title')}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <Stepper step={2} />
@@ -381,7 +390,7 @@ export function Payment() {
           amount={checkout.payable}
           payee={venueName}
           booking={`${title} · ${bookingWhen(hold, t, lang)}`}
-          onResult={(r) => finish(r)}
+          onResult={(r) => void finish(r)}
           onCancel={() => setStage('idle')}
         />
       )}
@@ -456,6 +465,7 @@ export function OrderCard({ checkout, title, when, venueName, children }: { chec
 
 function CouponDialog({ checkout, onClose }: { checkout: Checkout; onClose: () => void }) {
   const { t } = useT();
+  const text = useCouponText();
   const setCoupon = useBooking((s) => s.setCoupon);
   const [code, setCode] = useState(checkout.coupon?.code ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -463,7 +473,7 @@ function CouponDialog({ checkout, onClose }: { checkout: Checkout; onClose: () =
   const apply = (raw: string) => {
     const c = findCoupon(raw);
     const problem = couponProblem(c, checkout.couponCtx);
-    if (problem) return setError(t(`web.coupons.problem.${problem}`));
+    if (problem) return setError(text.problem(problem, c));
     setCoupon(c!.code);
     onClose();
   };
@@ -492,16 +502,16 @@ function CouponDialog({ checkout, onClose }: { checkout: Checkout; onClose: () =
       <FieldError>{error ?? undefined}</FieldError>
       <h3 className="mt-5 font-bold">{t('web.pay.offers')}</h3>
       <ul className="mt-2 flex flex-col gap-2.5">
-        {COUPONS.map((c) => {
+        {COUPONS.filter((c) => couponProblem(c, checkout.couponCtx) !== 'expired').map((c) => {
           const problem = couponProblem(c, checkout.couponCtx);
           const applied = checkout.coupon?.code === c.code;
           return (
             <li key={c.code} className={`flex items-center gap-3 rounded-xl border p-3.5 ${applied ? 'border-primary200 bg-primary50' : 'border-line'}`}>
               <span className="rounded-lg border border-dashed border-primary px-2 py-1 text-[13px] font-bold text-primary">{c.code}</span>
               <div className="min-w-0 flex-1">
-                <p className={`font-bold ${problem ? 'text-muted' : ''}`}>{t(`web.coupons.${c.textKey}.title`)}</p>
+                <p className={`font-bold ${problem ? 'text-muted' : ''}`}>{text.title(c)}</p>
                 <p className="text-[12px] text-muted">
-                  {problem ? t(`web.coupons.problem.${problem}`) : t(`web.coupons.${c.textKey}.terms`)}
+                  {problem ? text.problem(problem, c) : text.terms(c)}
                   {!problem && ` · ${t('web.pay.youSave', { amount: formatRupees(couponDiscount(c, checkout.quote.court)) })}`}
                 </p>
               </div>

@@ -4,9 +4,11 @@ import { test } from 'node:test';
 
 import { addWorkingDays, cancelTerms, cancelTier } from './cancellation.ts';
 import { couponDiscount, couponProblem, courtInclGst, findCoupon, type CouponContext } from './coupons.ts';
-import { quote } from './pricing.ts';
+import { hourlyPrices } from './priceRules.ts';
+import { quote, quoteHours } from './pricing.ts';
 
-const ctx: CouponContext = { sport: 'badminton', locationId: 'ambattur', today: '2026-12-14', paidBookings: 0, usedCodes: {} };
+// Thu 17 Dec 2026, 6 PM, 2 hours of badminton (₹400 court).
+const ctx: CouponContext = { sport: 'badminton', locationId: 'ambattur', today: '2026-12-14', weekday: 4, startHour: 18, hours: 2, court: 40000, previousBookings: 0, usedCodes: {} };
 
 test('worked example §6.1: ₹566 − PLAY10 ₹47 = ₹519; cancel ≥ 24 h → charge ₹52, refund ₹467', () => {
   const q = quote(200, 2, [
@@ -24,18 +26,35 @@ test('worked example §6.1: ₹566 − PLAY10 ₹47 = ₹519; cancel ≥ 24 h �
 });
 
 test('percent coupons are capped at the max discount; flat coupons never exceed the court charge', () => {
-  assert.equal(couponDiscount(findCoupon('PLAY10')!, 200 * 3 * 100), 5000); // 10% of ₹708 = ₹71 → capped ₹50
-  assert.equal(couponDiscount(findCoupon('FIRSTGAME')!, 50 * 100), 5900); // ₹75 off a ₹59 court → ₹59
+  assert.equal(couponDiscount(findCoupon('PLAY10')!, 1000 * 100), 10000); // 10% of ₹1,180 = ₹118 → capped ₹100
+  assert.equal(couponDiscount(findCoupon('DUO40')!, 30 * 100), 3500); // ₹40 off a ₹35 court (incl. GST) → ₹35
 });
 
-test('coupon eligibility', () => {
+test('coupon eligibility (same rules as the app and the database)', () => {
   assert.equal(couponProblem(findCoupon('NOPE'), ctx), 'unknown');
   assert.equal(couponProblem(findCoupon('PLAY10'), ctx), null);
-  assert.equal(couponProblem(findCoupon('PLAY10'), { ...ctx, usedCodes: { PLAY10: 3 } }), 'used');
-  assert.equal(couponProblem(findCoupon('FIRSTGAME'), { ...ctx, paidBookings: 1 }), 'firstOnly');
-  assert.equal(couponProblem(findCoupon('CHESSWEEK'), ctx), 'sport');
-  assert.equal(couponProblem(findCoupon('CHESSWEEK'), { ...ctx, sport: 'chess', today: '2026-12-21' }), 'expired');
-  assert.equal(couponProblem(findCoupon('CHESSWEEK'), { ...ctx, sport: 'chess', today: '2026-12-13' }), 'notStarted');
+  assert.equal(couponProblem(findCoupon('PLAY10'), { ...ctx, previousBookings: 3 }), 'firstOnly');
+  assert.equal(couponProblem(findCoupon('PLAY10'), { ...ctx, today: '2027-02-01' }), 'expired');
+  assert.equal(couponProblem(findCoupon('PLAY10'), { ...ctx, today: '2026-11-30' }), 'notStarted');
+  assert.equal(couponProblem(findCoupon('EARLY15'), ctx), 'window');
+  assert.equal(couponProblem(findCoupon('EARLY15'), { ...ctx, startHour: 9 }), null);
+  assert.equal(couponProblem(findCoupon('EARLY15'), { ...ctx, startHour: 9, weekday: 6 }), 'weekdays');
+  assert.equal(couponProblem(findCoupon('WEEKEND20'), { ...ctx, startHour: 9, hours: 1 }), 'weekends');
+  assert.equal(couponProblem(findCoupon('DUO40'), { ...ctx, hours: 1, court: 20000 }), 'minHours');
+  assert.equal(couponProblem(findCoupon('DUO40'), { ...ctx, court: 30000 }), 'minCourt');
+  assert.equal(couponProblem({ ...findCoupon('PLAY10')!, perUserLimit: 1 }, { ...ctx, usedCodes: { PLAY10: 1 } }), 'used');
+  assert.equal(couponProblem({ ...findCoupon('PLAY10')!, totalLimit: 5, usedCount: 5 }, ctx), 'soldOut');
+  assert.equal(couponProblem({ ...findCoupon('PLAY10')!, sports: ['chess'] }, ctx), 'sport');
+});
+
+test('time-based prices: the highest-priority matching rule wins', () => {
+  const rules = [
+    { days: [6, 7], from: 17, to: 22, price: 260, priority: 2 },
+    { days: [1, 2, 3, 4, 5, 6, 7], from: 9, to: 12, price: 160, priority: 1 },
+  ];
+  assert.deepEqual(hourlyPrices(200, rules, '2026-12-19', 16, 3), [200, 260, 260]); // Saturday
+  assert.deepEqual(hourlyPrices(200, rules, '2026-12-17', 11, 2), [160, 200]); // Thursday, 11 AM – 1 PM
+  assert.equal(quoteHours([200, 260]).total, 54300); // ₹460 + ₹83 GST
 });
 
 test('cancellation edges: exactly 24 h → 10%, exactly 6 h → 50%, just under 6 h → not allowed', () => {

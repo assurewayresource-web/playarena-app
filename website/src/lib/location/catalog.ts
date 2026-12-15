@@ -32,10 +32,11 @@ export const LAUNCH_LOCATION_ID = 'ambattur';
 export const LAUNCH_WARD_ID = 'ward-89';
 
 /**
- * Only the launch area and ward can be chosen (owner request, 13 Dec 2026); the rest are listed
- * but not selectable. Widen these two checks as more places go live.
+ * Areas players can choose. Only the launch area until the database says otherwise: an admin opens an area on
+ * Locations & venues (`locations.status = 'active'`), and `applyLocationRows` records it — the same as the app.
  */
-export const isOpenLocation = (id: string | null | undefined) => id === LAUNCH_LOCATION_ID;
+export const OPEN_LOCATIONS = new Set<string>([LAUNCH_LOCATION_ID]);
+export const isOpenLocation = (id: string | null | undefined) => !!id && OPEN_LOCATIONS.has(id);
 export const isOpenWard = (id: string | null | undefined) => id === LAUNCH_WARD_ID;
 
 export const LOCATIONS: LocationEntry[] = [
@@ -65,6 +66,28 @@ export const WARDS: WardEntry[] = [
   { id: 'ward-107', locationId: 'padi', number: 107, venues: 1 },
   { id: 'ward-108', locationId: 'padi', number: 108, venues: 0 },
 ];
+
+/** As shipped, so the demo database can be seeded from them. */
+export const BUNDLED_LOCATIONS: LocationEntry[] = structuredClone(LOCATIONS);
+export const BUNDLED_WARDS: WardEntry[] = structuredClone(WARDS);
+
+/** Brings in the areas and wards an admin manages. Areas only the bundled list has stay, shown as "Soon". */
+export function applyLocationRows(rows: { id: string; name_en: string; name_ta: string; status: 'active' | 'soon'; wards: { id: string; number: number }[] }[], venueWardIds: string[]) {
+  if (!rows.length) return;
+  OPEN_LOCATIONS.clear();
+  for (const r of rows) {
+    if (r.status === 'active') OPEN_LOCATIONS.add(r.id);
+    for (const w of r.wards) if (!WARDS.some((x) => x.id === w.id)) WARDS.push({ id: w.id, locationId: r.id, number: w.number, venues: 0 });
+    const wardIds = new Set(r.wards.map((w) => w.id));
+    const venues = venueWardIds.filter((id) => wardIds.has(id)).length;
+    const known = LOCATIONS.find((l) => l.id === r.id);
+    const centre = known ?? LOCATIONS.find((l) => l.id === LAUNCH_LOCATION_ID)!;
+    const next: LocationEntry = { ...known, id: r.id, nameEn: r.name_en, nameTa: r.name_ta, status: r.status, venues, courts: undefined, lat: centre.lat, lng: centre.lng };
+    if (known) Object.assign(known, next);
+    else LOCATIONS.push(next);
+  }
+  for (const l of LOCATIONS) if (!rows.some((r) => r.id === l.id)) l.status = 'soon';
+}
 
 export const getLocation = (id: string | null | undefined) => LOCATIONS.find((l) => l.id === id);
 export const getWard = (id: string | null | undefined) => WARDS.find((w) => w.id === id);

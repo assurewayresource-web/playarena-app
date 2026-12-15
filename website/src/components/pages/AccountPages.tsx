@@ -11,8 +11,11 @@ import { formatRupees } from '@/lib/booking/pricing';
 import { parseDateKey } from '@/lib/booking/useHold';
 import { formatE164, initials } from '@/lib/format';
 import { CITY, getLocation } from '@/lib/location/catalog';
+import { getVenue } from '@/lib/venues/catalog';
+import { deleteRemoteAccount, raiseTicket } from '@/lib/live';
 import { useNow } from '@/lib/useNow';
 import { bookingPhase, myBookings, refundStage, useBookings } from '@/stores/bookings';
+import { useDiscover } from '@/stores/discover';
 import { useNotifications, type NoticeKind } from '@/stores/notifications';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
@@ -22,11 +25,13 @@ import { useSupport, type TicketTopic } from '@/stores/support';
 import { Icon, type IconName } from '../Icon';
 import { NOTICE_ICONS, useNoticeText, useRelativeTime } from '../Notices';
 import { Field, inputClass, Modal } from '../Overlay';
+import { Photo } from '../Photo';
 import { Button, ButtonLink, Card, FieldError, Pill, Segmented, Switch } from '../ui';
 
 const MENU: { href: string; key: string; icon: IconName }[] = [
   { href: '/account', key: 'web.account.menu.profile', icon: 'user' },
   { href: '/bookings', key: 'web.nav.bookings', icon: 'ticket' },
+  { href: '/account/favourites', key: 'web.account.menu.favourites', icon: 'heart' },
   { href: '/account/payments', key: 'web.account.menu.payments', icon: 'file' },
   { href: '/account/notifications', key: 'web.account.menu.notifications', icon: 'bell' },
   { href: '/account/settings', key: 'web.account.menu.settings', icon: 'cog' },
@@ -85,6 +90,8 @@ function DeleteAccount() {
   const uid = useSession((s) => s.user?.uid);
   const removeProfile = useProfileStore((s) => s.removeProfile);
   const signOut = useSignOut();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
   const word = t('web.account.deleteWord');
   return (
     <>
@@ -94,6 +101,11 @@ function DeleteAccount() {
       {open && (
         <Modal title={t('web.account.deleteTitle')} onClose={() => setOpen(false)}>
           <p className="text-[14px] text-muted">{t('web.account.deleteBody')}</p>
+          {failed && (
+            <p role="alert" className="mt-3 rounded-xl bg-error-bg p-3 text-[14px] font-semibold text-error">
+              {t('web.account.deleteFailed')}
+            </p>
+          )}
           <Field label={t('web.account.deleteType', { word })}>
             {(id) => <input id={id} value={typed} onChange={(e) => setTyped(e.target.value)} className={inputClass(false)} autoComplete="off" />}
           </Field>
@@ -104,10 +116,18 @@ function DeleteAccount() {
             <Button
               variant="danger"
               className="flex-1"
-              disabled={typed.trim().toLowerCase() !== word.toLowerCase()}
-              onClick={() => {
-                // TODO(backend): delete personal data; keep payment records anonymised (§16 must-pass test).
-                if (uid) removeProfile(uid);
+              disabled={busy || typed.trim().toLowerCase() !== word.toLowerCase()}
+              onClick={async () => {
+                if (!uid) return;
+                // §16: personal data goes; payment records stay, without name or number (`forget_me`, as in the app).
+                setBusy(true);
+                try {
+                  await deleteRemoteAccount(uid);
+                } catch {
+                  setBusy(false);
+                  return setFailed(true);
+                }
+                removeProfile(uid);
                 signOut();
               }}
             >
@@ -232,7 +252,7 @@ export function SettingsPage() {
   const prefs: NotifyPref[] = ['reminders', 'refunds', 'slotAlerts', 'offers'];
   return (
     <>
-      <h1 className="text-[28px] font-extrabold">{t('web.account.menu.settings')}</h1>
+      <h1 className="text-2xl font-extrabold break-words sm:text-[28px]">{t('web.account.menu.settings')}</h1>
       <Section title={t('web.settings.general')}>
         <Row title={t('web.settings.language')} sub={t('web.settings.languageSub')}>
           <Segmented
@@ -298,7 +318,7 @@ export function PaymentsPage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-extrabold">{t('web.account.menu.payments')}</h1>
+        <h1 className="text-2xl font-extrabold break-words sm:text-[28px]">{t('web.account.menu.payments')}</h1>
         <Segmented
           label={t('web.payments.range')}
           value={range}
@@ -371,8 +391,8 @@ export function NotificationsPage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-extrabold">{t('web.account.menu.notifications')}</h1>
-        <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-extrabold break-words sm:text-[28px]">{t('web.account.menu.notifications')}</h1>
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-3">
           <div className="no-scrollbar max-w-full overflow-x-auto">
             <Segmented
               label={t('web.account.menu.notifications')}
@@ -447,7 +467,7 @@ export function HelpPage() {
   ];
   return (
     <>
-      <h1 className="text-[28px] font-extrabold">{t('web.help.title')}</h1>
+      <h1 className="text-2xl font-extrabold break-words sm:text-[28px]">{t('web.help.title')}</h1>
       <div className="flex h-[52px] items-center gap-2.5 rounded-xl border border-line2 bg-white px-4 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary50">
         <Icon name="search" className="text-muted" />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('web.help.search')} aria-label={t('web.help.search')} className="h-full flex-1 bg-transparent outline-none" />
@@ -502,15 +522,23 @@ export function HelpPage() {
           ) : (
             <ul className="mt-1 divide-y divide-line">
               {mine.slice(0, 5).map((x) => (
-                <li key={x.id} className="flex items-center gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{t(`web.help.topics.${x.topic}`)}</p>
-                    <p className="text-[12px] text-muted">
-                      {x.id}
-                      {x.bookingId && ` · ${x.bookingId}`}
-                    </p>
+                <li key={x.id} className="py-3">
+                  <div className="flex items-center gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold">{t(`web.help.topics.${x.topic}`)}</p>
+                      <p className="text-[12px] text-muted">
+                        {x.id}
+                        {x.bookingId && ` · ${x.bookingId}`}
+                      </p>
+                    </div>
+                    <Pill tone={x.status === 'open' ? 'warning' : x.status === 'closed' ? 'neutral' : 'success'}>{t(`web.help.status.${x.status}`)}</Pill>
                   </div>
-                  <Pill tone={x.status === 'open' ? 'warning' : 'success'}>{t(`web.help.status.${x.status}`)}</Pill>
+                  {x.reply && (
+                    <p className="mt-2 rounded-lg bg-bg3 p-2.5 text-[13px] text-ink2">
+                      <span className="block text-[11px] font-bold uppercase tracking-wide text-muted">{t('web.help.teamReply')}</span>
+                      {x.reply}
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>
@@ -527,8 +555,8 @@ export function HelpPage() {
 
 function TicketDialog({ uid, onClose }: { uid: string; onClose: () => void }) {
   const { t } = useT();
-  const raise = useSupport((s) => s.raise);
   const bookings = useBookings((s) => s.bookings);
+  const [busy, setBusy] = useState(false);
   const mine = myBookings(bookings, uid);
   const [topic, setTopic] = useState<TicketTopic>('refund');
   const [bookingId, setBookingId] = useState(mine[0]?.id ?? '');
@@ -590,14 +618,62 @@ function TicketDialog({ uid, onClose }: { uid: string; onClose: () => void }) {
         </Button>
         <Button
           className="flex-1"
-          onClick={() => {
+          disabled={busy}
+          onClick={async () => {
             if (message.trim().length < 10) return setError(true);
-            setSent(raise({ uid, topic, bookingId: bookingId || null, message: message.trim() }).id);
+            setBusy(true);
+            setSent(await raiseTicket(topic, bookingId || null, message.trim()));
           }}
         >
           {t('web.help.send')}
         </Button>
       </div>
     </Modal>
+  );
+}
+
+/** Account → Favourites (app: account/favourites): venues the player hearted, with a quick way to book. */
+export function FavouritesPage() {
+  const { t, lang } = useT();
+  const { user } = useAccess('main');
+  const favourites = useDiscover((s) => s.favourites);
+  const toggle = useDiscover((s) => s.toggleFavourite);
+  if (!user) return null;
+  const venues = favourites.map((id) => getVenue(id)).filter((v) => v !== undefined);
+  return (
+    <>
+      <h1 className="text-2xl font-extrabold break-words sm:text-[28px]">{t('web.account.menu.favourites')}</h1>
+      {venues.length === 0 ? (
+        <Card className="p-8 text-center">
+          <p className="font-bold">{t('web.favourites.emptyTitle')}</p>
+          <p className="mt-1 text-[14px] text-muted">{t('web.favourites.emptyBody')}</p>
+          <ButtonLink href="/search" className="mt-4">
+            {t('web.favourites.explore')}
+          </ButtonLink>
+        </Card>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {venues.map((v) => {
+            const name = lang === 'ta' ? v.nameTa : v.nameEn;
+            return (
+              <li key={v.id}>
+                <Card className="flex items-center gap-3 p-3">
+                  <Link href={`/venue/${v.id}`} className="relative h-16 w-24 shrink-0 overflow-hidden rounded-xl bg-bg2">
+                    <Photo src={v.cover} alt="" fill sizes="96px" className="object-cover" />
+                  </Link>
+                  <Link href={`/venue/${v.id}`} className="min-w-0 flex-1 hover:underline">
+                    <span className="block truncate font-bold">{name}</span>
+                    <span className="block truncate text-[13px] text-muted">{v.sports.map((s) => t(`sports.${s.code}`)).join(' · ')}</span>
+                  </Link>
+                  <button type="button" onClick={() => toggle(v.id)} aria-label={t('web.venue.unsave', { name })} className="rounded-full p-2 text-error hover:bg-error-bg">
+                    <Icon name="heart" size={20} className="fill-current" />
+                  </button>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }

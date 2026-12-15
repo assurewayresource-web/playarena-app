@@ -77,7 +77,7 @@ export function LocationPicker() {
     <div className="mx-auto grid max-w-[1280px] items-start gap-8 px-4 py-10 md:px-8 lg:grid-cols-[560px_1fr]">
       <Card className="flex flex-col gap-4 p-6 sm:p-8">
         <div>
-          <h1 className="text-[28px] font-extrabold">{t('location.title')}</h1>
+          <h1 className="text-2xl font-extrabold break-words sm:text-[28px]">{t('location.title')}</h1>
           <p className="mt-1 text-muted">{t('web.location.subtitle', { city: CITY[lang] })}</p>
         </div>
         <div className="flex h-[50px] items-center gap-2.5 rounded-xl border border-line2 px-3.5 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary50">

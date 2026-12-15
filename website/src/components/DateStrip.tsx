@@ -3,7 +3,8 @@
 import { useState } from 'react';
 
 import { useT } from '@/i18n';
-import { ADVANCE_DAYS, dateKey, dayFrom } from '@/lib/venues/availability';
+import { dateKey, dayFrom } from '@/lib/venues/availability';
+import { RULES } from '@/lib/venues/rules';
 
 import { Chip } from './ui';
 
@@ -11,7 +12,7 @@ import { Chip } from './ui';
 export function DateChips({ now, value, onChange }: { now: Date; value: number; onChange: (offset: number) => void }) {
   const { t } = useT();
   const [all, setAll] = useState(value >= 7);
-  const count = all ? ADVANCE_DAYS : 7;
+  const count = all ? RULES.advanceDays : 7;
   return (
     <div role="radiogroup" aria-label={t('book.date')} className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
       {Array.from({ length: count }, (_, i) => {

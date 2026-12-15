@@ -6,15 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useT } from '@/i18n';
 import { useAccess } from '@/lib/access';
-import { GST_PERCENT, formatRupees, quote } from '@/lib/booking/pricing';
+import { GST_PERCENT, formatRupees, quoteHours } from '@/lib/booking/pricing';
 import { parseDateKey, useHoldSeconds } from '@/lib/booking/useHold';
 import { shortDate } from '@/lib/dates';
 import { INDIAN_MOBILE, ageOn, formatCountdown, normalizeMobileInput, slotRange } from '@/lib/format';
 import type { Profile } from '@/lib/profile';
 import { useNow } from '@/lib/useNow';
 import {
-  ADVANCE_DAYS,
-  MAX_HOURS_PER_DAY,
   dateKey,
   dayFrom,
   dayPart,
@@ -22,8 +20,9 @@ import {
   type DayPart,
   type SlotState,
 } from '@/lib/venues/availability';
-import { getVenue, venueHours, type Venue, type VenueSport } from '@/lib/venues/catalog';
-import { HOLD_MINUTES, useBooking } from '@/stores/booking';
+import { courtPrices, getVenue, venueHours, type Venue, type VenueSport } from '@/lib/venues/catalog';
+import { RULES } from '@/lib/venues/rules';
+import { useBooking } from '@/stores/booking';
 import { bookedHoursOn, isTakenByBooking, useBookings } from '@/stores/bookings';
 
 import { DateChips } from '../DateStrip';
@@ -48,7 +47,7 @@ const clampInt = (raw: string | null, min: number, max: number) => {
 function offsetOf(key: string | null, today: Date): number | null {
   if (!key || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
   const n = Math.round((parseDateKey(key).getTime() - dayFrom(today, 0).getTime()) / DAY_MS);
-  return n >= 0 && n < ADVANCE_DAYS ? n : null;
+  return n >= 0 && n < RULES.advanceDays ? n : null;
 }
 
 /** Web page 10 — Book a slot: choose date, court and hours (app screen 19) and review the price (screen 20) side by side. */
@@ -106,8 +105,8 @@ function SlotBooking({
 
   const age = profile?.dob ? ageOn(profile.dob) : null;
   const tooYoung = age !== null && age < sport.minAge;
-  // §6 "Guardian ID for boxing": under-18 boxers give a guardian's name and mobile. TODO(backend): admin toggle per venue.
-  const needsGuardian = sport.code === 'boxing' && age !== null && age < 18;
+  // §6 "Guardian ID for boxing": under-18 boxers give a guardian's name and mobile, while the admin keeps the rule on (web page 34).
+  const needsGuardian = RULES.boxingGuardian && sport.code === 'boxing' && age !== null && age < 18;
 
   // Our own confirmed bookings take a court too, on top of the catalog's mock availability.
   const stateOf = (c: number, d: Date, h: number, at: Date): SlotState =>
@@ -125,7 +124,7 @@ function SlotBooking({
     const date = dayFrom(today, day);
     const freeCourt =
       hour === null ? undefined : Array.from({ length: sport.units }, (_, c) => c).find((c) => stateOf(c, date, hour, today) === 'free');
-    const roomLeft = bookedHoursOn(useBookings.getState().bookings, uid, dateKey(date)) < MAX_HOURS_PER_DAY;
+    const roomLeft = bookedHoursOn(useBookings.getState().bookings, uid, dateKey(date)) < RULES.maxHoursPerDay;
     return { day, court: freeCourt ?? 0, hour: freeCourt === undefined || !roomLeft ? null : hour };
   });
   const [day, setDay] = useState(start.day);
@@ -156,7 +155,7 @@ function SlotBooking({
   const isFree = (h: number) => stateOf(court, date, h, now) === 'free';
   // §6: max 3 hours per player per day, across every venue and court.
   const alreadyBooked = bookedHoursOn(bookings, uid, key);
-  const dayAllowance = MAX_HOURS_PER_DAY - alreadyBooked;
+  const dayAllowance = RULES.maxHoursPerDay - alreadyBooked;
   const freeCourts = (h: number) => Array.from({ length: sport.units }, (_, c) => c).filter((c) => stateOf(c, date, h, now) === 'free').length;
 
   // An expired hold stays in the store (so the message can show) but no longer counts as a selection.
@@ -185,8 +184,8 @@ function SlotBooking({
     const limitNotice = () =>
       setNotice(
         alreadyBooked > 0
-          ? { title: t('book.maxHoursTitle', { count: MAX_HOURS_PER_DAY }), body: t('web.book.dailyLimitBody', { count: alreadyBooked, max: MAX_HOURS_PER_DAY }) }
-          : { title: t('book.maxHoursTitle', { count: MAX_HOURS_PER_DAY }), body: t('book.maxHoursBody', { count: MAX_HOURS_PER_DAY }) },
+          ? { title: t('book.maxHoursTitle', { count: RULES.maxHoursPerDay }), body: t('web.book.dailyLimitBody', { count: alreadyBooked, max: RULES.maxHoursPerDay }) }
+          : { title: t('book.maxHoursTitle', { count: RULES.maxHoursPerDay }), body: t('book.maxHoursBody', { count: RULES.maxHoursPerDay }) },
       );
     if (!s) return dayAllowance < 1 ? limitNotice() : select({ start: h, hours: 1 });
     const end = s.start + s.hours - 1;
@@ -261,10 +260,10 @@ function SlotBooking({
             <Legend className="bg-primary" label={t('book.selected')} />
             <Legend className="border border-line2 bg-bg2" label={t('book.booked')} />
           </div>
-          <p className="mt-1.5 text-[13px] text-muted">{t('web.book.rules', { hours: MAX_HOURS_PER_DAY, minutes: HOLD_MINUTES })}</p>
+          <p className="mt-1.5 text-[13px] text-muted">{t('web.book.rules', { hours: RULES.maxHoursPerDay, minutes: RULES.holdMinutes })}</p>
           {alreadyBooked > 0 && (
             <p className="mt-2 rounded-lg bg-primary50 px-3 py-2 text-[13px] font-medium text-primary900">
-              {t('web.book.alreadyBooked', { count: alreadyBooked, max: MAX_HOURS_PER_DAY })}
+              {t('web.book.alreadyBooked', { count: alreadyBooked, max: RULES.maxHoursPerDay })}
             </p>
           )}
 
@@ -294,7 +293,7 @@ function SlotBooking({
                             ? t('book.selected')
                             : lastOne
                               ? t('book.oneLeft')
-                              : `₹${sport.price}`;
+                              : `₹${courtPrices(sport, dateKey(date), h, 1)[0]}`;
                     return (
                       <SlotButton key={h} label={slotRange(h)} sub={sub} state={state} selected={selected} warn={lastOne && !selected} onClick={() => toggle(h)} />
                     );
@@ -311,6 +310,7 @@ function SlotBooking({
             venueName={venueName}
             courtName={courtName}
             dateLabel={shortDate(date, t, lang)}
+            day={dateKey(date)}
             selection={selection}
             expired={expired}
             holdSeconds={selection ? holdSeconds : null}
@@ -389,6 +389,7 @@ function Review({
   venueName,
   courtName,
   dateLabel,
+  day,
   selection,
   expired,
   holdSeconds,
@@ -402,6 +403,7 @@ function Review({
   venueName: string;
   courtName: string;
   dateLabel: string;
+  day: string;
   selection: Selection | null;
   expired: boolean;
   holdSeconds: number | null;
@@ -422,7 +424,7 @@ function Review({
 
   return (
     <Card className="p-5 md:p-6">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="text-lg font-bold">{t('web.book.review')}</h2>
         {holdSeconds !== null && holdSeconds > 0 && (
           <span role="timer" className="inline-flex items-center gap-1.5 rounded-full bg-warning-bg px-3 py-1 text-[13px] font-semibold text-warning">
@@ -456,6 +458,7 @@ function Review({
           venueName={venueName}
           courtName={courtName}
           dateLabel={dateLabel}
+          day={day}
           selection={selection}
           players={players}
           rented={rented}
@@ -478,6 +481,7 @@ function ReviewBody({
   venueName,
   courtName,
   dateLabel,
+  day,
   selection,
   players,
   rented,
@@ -494,6 +498,7 @@ function ReviewBody({
   venueName: string;
   courtName: string;
   dateLabel: string;
+  day: string;
   selection: Selection;
   players: number;
   rented: Record<string, boolean>;
@@ -509,7 +514,9 @@ function ReviewBody({
   const { t } = useT();
   const hours = Array.from({ length: selection.hours }, (_, i) => selection.start + i);
   const lines = sport.equipment.filter((e) => rented[e.id]).map((e) => ({ unitPrice: e.price, qty: e.perPlayer ? players : 1 }));
-  const q = quote(sport.price, selection.hours, lines);
+  const prices = courtPrices(sport, day, selection.start, selection.hours);
+  const q = quoteHours(prices, lines);
+  const samePrice = prices.every((p) => p === prices[0]);
 
   return (
     <>
@@ -527,7 +534,7 @@ function ReviewBody({
             <li key={h} className="flex items-center gap-2.5 px-3.5 py-3">
               <Icon name="clock" size={16} className="text-muted" />
               <span className="flex-1 text-[14px] font-medium">{label}</span>
-              <span className="text-[14px] font-bold">₹{sport.price}</span>
+              <span className="text-[14px] font-bold">₹{prices[i]}</span>
               <button
                 type="button"
                 onClick={() => onDrop(h)}
@@ -577,7 +584,11 @@ function ReviewBody({
       <div className="mt-5 border-t border-line pt-4">
         <p className="mb-2 font-bold">{t('book.priceDetails')}</p>
         <PriceRow
-          label={t('book.courtLine', { unit: t(`book.unitTitle_${sport.code}`), price: sport.price, count: selection.hours })}
+          label={
+            samePrice
+              ? t('book.courtLine', { unit: t(`book.unitTitle_${sport.code}`), price: prices[0], count: selection.hours })
+              : t('web.book.courtLineMixed', { unit: t(`book.unitTitle_${sport.code}`), count: selection.hours })
+          }
           value={formatRupees(q.court)}
         />
         {q.equipment > 0 && <PriceRow label={t('book.equipmentLine')} value={formatRupees(q.equipment)} />}

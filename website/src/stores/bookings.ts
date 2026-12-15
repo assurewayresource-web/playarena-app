@@ -7,6 +7,10 @@ import type { SportCode } from '@/lib/profile';
 import { dateKey } from '@/lib/venues/availability';
 import { getVenue } from '@/lib/venues/catalog';
 
+import { LIVE } from '@/lib/backend/config';
+import { importDemoBookings } from '@/lib/backend/demo';
+import type { BookingRow } from '@/lib/backend/types';
+
 import { useNotifications } from './notifications';
 
 export type BookedItem = { id: string; qty: number; /** ₹ each, excl. GST. */ price: number };
@@ -70,7 +74,12 @@ type BookingsState = {
   bookings: Booking[];
   /** Last booking number handed out. TODO(backend): a Postgres sequence. */
   seq: number;
-  add: (b: NewBooking) => Booking;
+  /** `id` is the code the database gave the booking; without one (test sign-ins) the browser numbers it. */
+  add: (b: NewBooking, id?: string) => Booking;
+  /** A booking made on the app (or another browser) for this player. */
+  importBooking: (b: Booking) => void;
+  /** The server says it is cancelled: by the venue (full refund, web page 35) or by the player elsewhere. */
+  markCancelledByServer: (id: string, r: { refund: number; charge: number; at: number; by: 'player' | 'venue' }) => void;
   cancel: (id: string, reason: string, terms: { charge: number; refund: number; chargePercent: number }) => Booking | undefined;
   rate: (id: string, rating: Omit<Rating, 'at'>) => void;
   skipRating: (id: string) => void;
@@ -120,6 +129,32 @@ export function isTakenByBooking(bookings: Booking[], venueId: string, sport: Sp
   );
 }
 
+const toDemoRow = (b: Booking): BookingRow => ({
+  code: b.id,
+  user_id: b.uid,
+  customer_name: 'Demo player',
+  customer_mobile: '+919876543210',
+  venue_id: b.venueId,
+  sport_code: b.sport,
+  court_no: b.court + 1,
+  slot_date: b.date,
+  start_hour: b.startHour,
+  hours: b.hours,
+  players: b.players,
+  equipment: b.equipment,
+  total: b.total,
+  discount: b.coupon?.discount ?? 0,
+  paid: b.paid,
+  coupon: b.coupon?.code ?? null,
+  method: b.method,
+  status: b.status,
+  refund_amount: b.refund?.amount ?? null,
+  refund_charge: b.refund?.charge ?? null,
+  cancelled_by: b.cancelledBy ?? null,
+  cancelled_at: b.cancelledAt ? new Date(b.cancelledAt).toISOString() : null,
+  created_at: new Date(b.createdAt).toISOString(),
+});
+
 /** "Ambattur Sports Complex" etc. need the catalog; undefined if the venue was removed. */
 export const bookingVenue = (b: Booking) => getVenue(b.venueId);
 
@@ -129,18 +164,20 @@ export function myBookings(bookings: Booking[], uid: string | undefined): Bookin
 }
 
 /**
- * Bookings, refunds and ratings, kept in this browser (web pages 15 – 23).
- * TODO(backend): `bookings`, `payments` and `refunds` tables (§7); confirmation comes from the Razorpay webhook (§5.2 step 7).
+ * Bookings, refunds and ratings as this browser shows them (web pages 15 – 23). Signed-in players' bookings are made and
+ * cancelled in the shared database first (`placeBooking` / `cancelMyBooking` in lib/live.ts); this is the local copy.
+ * Ratings, transfers and guardian details stay here (the database has no columns for them yet).
+ * TODO(payments): confirmation comes from the Razorpay webhook (§5.2 step 7).
  */
 export const useBookings = create<BookingsState>()(
   persist(
     (set, get) => ({
       bookings: [],
       seq: 24816,
-      add: (input) => {
-        const seq = get().seq + 1;
-        const booking: Booking = { ...input, id: `PA-${seq}`, status: 'confirmed', createdAt: Date.now(), paymentId: newPaymentId() };
-        set((s) => ({ seq, bookings: [booking, ...s.bookings] }));
+      add: (input, id) => {
+        const seq = id ? get().seq : get().seq + 1;
+        const booking: Booking = { ...input, id: id ?? `PA-${seq}`, status: 'confirmed', createdAt: Date.now(), paymentId: newPaymentId() };
+        set((s) => ({ seq, bookings: [booking, ...s.bookings.filter((b) => b.id !== booking.id)] }));
         useNotifications.getState().push({ uid: booking.uid, kind: 'booking', key: 'confirmed', vars: { id: booking.id }, href: `/booking/${booking.id}` });
         return booking;
       },
@@ -160,6 +197,21 @@ export const useBookings = create<BookingsState>()(
         set((s) => ({ bookings: s.bookings.map((x) => (x.id === id ? next : x)) }));
         useNotifications.getState().push({ uid: b.uid, kind: 'refund', key: 'refundStarted', vars: { amount: refund.amount, id: refund.id }, href: `/booking/${id}/refund` });
         return next;
+      },
+      importBooking: (b) => set((s) => (s.bookings.some((x) => x.id === b.id) ? s : { bookings: [b, ...s.bookings] })),
+      markCancelledByServer: (id, r) => {
+        const b = get().bookings.find((x) => x.id === id);
+        if (!b || b.status !== 'confirmed') return;
+        const refund: Refund = {
+          id: newRefundId(),
+          amount: r.refund,
+          charge: r.charge,
+          chargePercent: b.paid ? Math.round((r.charge / b.paid) * 100) : 0,
+          initiatedAt: r.at,
+          expectedBy: dateKey(addWorkingDays(new Date(r.at), REFUND_DAYS[b.method].max)),
+        };
+        const next: Booking = { ...b, status: 'cancelled', cancelledAt: r.at, cancelledBy: r.by, cancelReason: r.by === 'venue' ? 'venue' : 'changeOfPlans', refund };
+        set((s) => ({ bookings: s.bookings.map((x) => (x.id === id ? next : x)) }));
       },
       rate: (id, rating) => set((s) => ({ bookings: s.bookings.map((x) => (x.id === id ? { ...x, rating: { ...rating, at: Date.now() } } : x)) })),
       skipRating: (id) => set((s) => ({ bookings: s.bookings.map((x) => (x.id === id ? { ...x, ratingSkipped: true } : x)) })),
@@ -215,6 +267,8 @@ export const useBookings = create<BookingsState>()(
         };
         const cancelled: Booking = { ...gone, status: 'cancelled', cancelledAt, cancelReason: 'changeOfPlans', cancelledBy: 'player', refund, createdAt: cancelledAt - 86_400_000 };
         set((s) => ({ seq: Math.max(s.seq, 24817), bookings: [upcoming, cancelled, played1, played2, ...s.bookings] }));
+        // Demo mode: the same history exists in the demo database, so the admin pages can find (and cancel) it.
+        if (!LIVE) importDemoBookings([upcoming, cancelled, played1, played2].map((b) => toDemoRow(b)));
         const n = useNotifications.getState();
         n.push({ uid, kind: 'booking', key: 'confirmed', vars: { id: upcoming.id }, href: `/booking/${upcoming.id}`, read: true });
         n.push({ uid, kind: 'refund', key: 'refundStarted', vars: { amount: refund.amount, id: refund.id }, href: `/booking/${cancelled.id}/refund`, read: true });

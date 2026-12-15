@@ -76,7 +76,7 @@ export function ResultCard({ tone, title, children }: { tone: 'success' | 'error
         <span className={`flex size-[76px] items-center justify-center rounded-full ${tone === 'success' ? 'bg-success-bg text-success' : 'bg-error-bg text-error'}`}>
           <Icon name={tone === 'success' ? 'check' : 'x'} size={38} strokeWidth={3} />
         </span>
-        <h1 className="text-[28px] font-extrabold md:text-[32px]">{title}</h1>
+        <h1 className="text-2xl font-extrabold break-words sm:text-[28px] md:text-[32px]">{title}</h1>
         {children}
       </Card>
     </div>

@@ -8,6 +8,7 @@ import { useAccess } from '@/lib/access';
 import { formatDobDigits, isoToDobDigits, parseDob } from '@/lib/format';
 import type { Gender } from '@/lib/profile';
 import { useProfileStore } from '@/stores/profile';
+import { useSession } from '@/stores/session';
 
 import { Icon } from '../Icon';
 import { ProfileStep } from '../ProfileStep';
@@ -56,6 +57,7 @@ export function ProfileDetails() {
   const { t } = useT();
   const router = useRouter();
   const editing = useSearchParams().get('edit') === '1';
+  const backToSignIn = useSession((s) => s.backToSignIn);
   const { user, profile, ready } = useAccess('profile');
   const draft = useProfileStore((s) => (user && s.draft?.uid === user.uid ? s.draft : null));
   const updateDraft = useProfileStore((s) => s.updateDraft);
@@ -171,8 +173,20 @@ export function ProfileDetails() {
             </button>
           </div>
         </fieldset>
-        <div className="mt-2 flex justify-end">
-          <Button type="submit" className="w-full sm:w-52">
+        <div className="mt-2 flex items-center justify-between gap-4">
+          {/* Back: from Account → Edit profile it returns there; at sign-up it leaves this account and goes back to the number. */}
+          <button
+            type="button"
+            onClick={() => {
+              if (editing) return router.push('/account');
+              backToSignIn();
+              router.replace('/signin');
+            }}
+            className="flex items-center gap-1 font-semibold text-muted hover:text-ink"
+          >
+            <Icon name="left" size={16} /> {t('web.profile.back')}
+          </button>
+          <Button type="submit" className="w-44 sm:w-52">
             {t('web.profile.continue')}
           </Button>
         </div>

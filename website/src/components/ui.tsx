@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 
+import { useT } from '@/i18n';
+
 import { Icon } from './Icon';
 
 type Variant = 'primary' | 'outline' | 'soft' | 'dark' | 'danger';
@@ -84,7 +86,10 @@ export function Card({ className = '', ...props }: ComponentProps<'div'>) {
   return <div className={`rounded-2xl border border-line bg-white ${className}`} {...props} />;
 }
 
+/** A venue nobody has rated yet shows "New" instead of a misleading 0.0 (0). */
 export function Rating({ rating, count }: { rating: number; count: number }) {
+  const { t } = useT();
+  if (count === 0) return <span className="inline-flex items-center rounded-full bg-primary50 px-2 py-0.5 text-[12px] font-bold text-primary">{t('web.venue.newVenue')}</span>;
   return (
     <span className="inline-flex items-center gap-1 text-[13px] font-semibold">
       <Icon name="star" size={15} className="text-accent" />
@@ -106,7 +111,7 @@ export function Segmented<T extends string | number>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex gap-0.5 rounded-xl bg-bg2 p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-xl bg-bg2 p-1">
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -114,7 +119,7 @@ export function Segmented<T extends string | number>({
           role="radio"
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`rounded-[9px] px-4 py-2 text-[13px] font-semibold ${o.value === value ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'}`}
+          className={`shrink-0 rounded-[9px] px-3 py-2 text-[13px] font-semibold sm:px-4 ${o.value === value ? 'bg-white text-ink shadow-sm' : 'text-muted hover:text-ink'}`}
         >
           {o.label}
         </button>

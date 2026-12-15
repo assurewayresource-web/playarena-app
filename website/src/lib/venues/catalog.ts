@@ -1,9 +1,12 @@
-import { getWard } from '@/lib/location/catalog';
+import type { VenueRow } from '@/lib/backend/types';
+import { hourlyPrices, type PriceRule } from '@/lib/booking/priceRules';
+import { getLocation, getWard } from '@/lib/location/catalog';
 import type { SportCode } from '@/lib/profile';
 
 /**
- * SAMPLE DATA for Ward 89, copied from mobile/src/features/venues/catalog.ts so the website and app agree.
- * TODO(backend): replace with Supabase venues / venue_sports / courts / equipment_items (§7).
+ * Venues. The bundled list is the sample data for Ward 89 (copied from mobile/src/features/venues/catalog.ts);
+ * `refreshLive` replaces it with the database's venues / venue_sports / courts / equipment_items / price_rules
+ * (`applyVenueRows`), exactly like the app's `loadCatalog`.
  */
 export type EquipmentItem = {
   id: string;
@@ -18,6 +21,8 @@ export type EquipmentItem = {
 /** What a booking includes (screen 18). Keys of `venueDetail.included` in the i18n files. */
 export type IncludedItem = 'courtTime' | 'tableTime' | 'ringTime' | 'netLighting' | 'lighting' | 'water' | 'chessSet' | 'clock' | 'ringGear';
 
+/** The amenities with translations; an admin can also type any other (stored as plain text, same as the app). */
+export const KNOWN_AMENITIES = ['parking', 'cctv', 'changingRoom', 'powerBackup', 'drinkingWater', 'washroom'] as const;
 export type Amenity = 'parking' | 'cctv' | 'changingRoom' | 'powerBackup' | 'drinkingWater' | 'washroom';
 
 export type VenueSport = {
@@ -34,6 +39,10 @@ export type VenueSport = {
   aboutTa: string;
   included: IncludedItem[];
   equipment: EquipmentItem[];
+  /** Per court, in number order: open = status "active"; days = operating weekdays (1 = Monday). */
+  courts?: { open: boolean; days: number[] }[];
+  /** Time-based prices in ₹ (web page 33). */
+  priceRules?: PriceRule[];
 };
 
 export type Venue = {
@@ -52,13 +61,17 @@ export type Venue = {
   /** Opening and closing hour (24 h). Slots run opens … closes-1 (§6). */
   opens: number;
   closes: number;
-  amenities: Amenity[];
+  /** Known amenities (`Amenity`) or free text an admin typed. */
+  amenities: string[];
   /** Paths under /public. */
   cover: string;
   photos: Partial<Record<SportCode, string>>;
   /** Extra gallery photos after the sport photo and cover. */
   gallery: string[];
   sports: VenueSport[];
+  /** Google Maps link set by an admin; Directions falls back to the coordinates. */
+  mapUrl?: string;
+  phone?: string;
 };
 
 const RACKET: EquipmentItem = { id: 'racket', nameEn: 'Racket', nameTa: 'ராக்கெட்', price: 30, perPlayer: true };
@@ -210,6 +223,81 @@ export const VENUES: Venue[] = [
     ],
   },
 ];
+
+/** The venues the website ships with, kept so a venue from the database still finds its own photos. */
+export const BUNDLED_VENUES: Venue[] = structuredClone(VENUES);
+
+function km(aLat: number, aLng: number, bLat: number, bLng: number) {
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(rad(bLat - aLat) / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(rad(bLng - aLng) / 2) ** 2;
+  return Math.round(6371 * 2 * Math.asin(Math.sqrt(h)) * 10) / 10;
+}
+
+/** The database decides what exists (row level security already hid drafts); bundled photos fill in until an admin uploads some. */
+export function venueFromRow(row: VenueRow): Venue {
+  const local = BUNDLED_VENUES.find((v) => v.id === row.id);
+  const uploaded = row.photo_urls ?? [];
+  const area = getLocation(getWard(row.ward_id)?.locationId);
+  const lat = row.lat ?? local?.lat ?? area?.lat ?? 0;
+  const lng = row.lng ?? local?.lng ?? area?.lng ?? 0;
+  return {
+    id: row.id,
+    wardId: row.ward_id,
+    nameEn: row.name_en,
+    nameTa: row.name_ta,
+    addressEn: row.address_en,
+    addressTa: row.address_ta,
+    lat,
+    lng,
+    distanceKm: local?.distanceKm ?? (area ? km(area.lat, area.lng, lat, lng) : 0),
+    rating: row.rating_avg ?? local?.rating ?? 0,
+    ratingCount: row.rating_count ?? local?.ratingCount ?? 0,
+    indoor: row.indoor,
+    opens: parseInt(row.opens_at, 10),
+    closes: parseInt(row.closes_at, 10),
+    amenities: row.amenities,
+    cover: uploaded[0] ?? local?.cover ?? '/images/sports/badminton-hall.jpg',
+    photos: uploaded.length ? {} : (local?.photos ?? {}),
+    gallery: uploaded.length ? uploaded.slice(1) : (local?.gallery ?? []),
+    mapUrl: row.map_url ?? undefined,
+    phone: row.phone ?? undefined,
+    sports: row.venue_sports
+      .filter((s) => s.courts.length > 0)
+      .map((s) => {
+        const courts = [...s.courts].filter((c) => c.status !== 'hidden').sort((a, b) => a.number - b.number);
+        return {
+          code: s.sport_code,
+          units: courts.length,
+          courts: courts.map((c) => ({ open: c.status === 'active', days: c.operating_days ?? [1, 2, 3, 4, 5, 6, 7] })),
+          priceRules: (s.price_rules ?? []).filter((r) => r.active !== false).map((r) => ({ days: r.days, from: r.start_hour, to: r.end_hour, price: r.price / 100, priority: r.priority, label: r.label })),
+          price: s.base_price / 100,
+          maxPlayers: s.max_players,
+          minAge: s.min_age,
+          aboutEn: s.about_en,
+          aboutTa: s.about_ta,
+          included: s.included as IncludedItem[],
+          equipment: s.equipment_items.filter((e) => e.active !== false).map((e) => ({ id: e.code, nameEn: e.name_en, nameTa: e.name_ta, price: e.price / 100, perPlayer: e.per_player })),
+        };
+      })
+      .filter((s) => s.units > 0),
+  };
+}
+
+/** Swaps in the database's venues. An empty answer keeps the bundled list (as the app does). */
+export function applyVenueRows(rows: VenueRow[]) {
+  if (!rows.length) return;
+  VENUES.splice(0, VENUES.length, ...rows.map(venueFromRow).filter((v) => v.sports.length > 0));
+}
+
+/** ₹ per hour for each hour of a booking (price rules applied). */
+export function courtPrices(sport: VenueSport, dateKey: string, startHour: number, hours: number): number[] {
+  return hourlyPrices(sport.price, sport.priceRules, dateKey, startHour, hours);
+}
+
+/** Directions: the admin's map link, else the coordinates. */
+export function directionsUrl(venue: Venue): string {
+  return venue.mapUrl ?? `https://www.google.com/maps/dir/?api=1&destination=${venue.lat},${venue.lng}`;
+}
 
 export function getVenue(id: string | undefined): Venue | undefined {
   return VENUES.find((v) => v.id === id);

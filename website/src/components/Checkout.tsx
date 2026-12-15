@@ -11,16 +11,17 @@ export function Stepper({ step }: { step: 0 | 1 | 2 }) {
   const { t } = useT();
   const steps = [t('web.pay.stepSlot'), t('web.pay.stepReview'), t('web.pay.stepPay')];
   return (
-    <ol className="flex items-center gap-2 text-[13px] font-bold">
+    <ol className="flex items-center gap-1.5 text-[13px] font-bold sm:gap-2">
       {steps.map((label, i) => (
-        <li key={label} className="flex items-center gap-2" aria-current={i === step ? 'step' : undefined}>
+        <li key={label} className="flex items-center gap-1.5 sm:gap-2" aria-current={i === step ? 'step' : undefined}>
           <span className={`flex items-center gap-1.5 ${i <= step ? 'text-primary' : 'text-muted2'}`}>
             <span className={`flex size-6 items-center justify-center rounded-full text-[12px] text-white ${i <= step ? 'bg-primary' : 'bg-line2'}`}>
               {i < step ? <Icon name="check" size={13} strokeWidth={3} /> : i + 1}
             </span>
-            {label}
+            {/* On very narrow phones only the current step keeps its word (the numbers still show the order). */}
+            <span className={i === step ? undefined : 'max-[400px]:sr-only'}>{label}</span>
           </span>
-          {i < steps.length - 1 && <span className="h-0.5 w-6 bg-line2" aria-hidden />}
+          {i < steps.length - 1 && <span className="h-0.5 w-3 bg-line2 sm:w-6" aria-hidden />}
         </li>
       ))}
     </ol>

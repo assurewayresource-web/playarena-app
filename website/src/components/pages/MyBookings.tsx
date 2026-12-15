@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -15,6 +14,7 @@ import { Icon } from '../Icon';
 import { ButtonLink, Card, Pill, Segmented } from '../ui';
 import { StatusPill, venuePhoto } from './BookingPages';
 import { RateDialog, Stars } from './Rating';
+import { Photo } from '../Photo';
 
 const TABS: BookingPhase[] = ['upcoming', 'completed', 'cancelled'];
 
@@ -53,7 +53,7 @@ export function MyBookings() {
   return (
     <div className="mx-auto max-w-[1280px] px-4 pt-6 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-[28px] font-extrabold md:text-[32px]">{t('web.nav.bookings')}</h1>
+        <h1 className="text-2xl font-extrabold break-words sm:text-[28px] md:text-[32px]">{t('web.nav.bookings')}</h1>
         <div className="no-scrollbar max-w-full overflow-x-auto">
           <Segmented
             label={t('web.nav.bookings')}
@@ -96,9 +96,9 @@ function BookingRow({ booking: b, now, onRate }: { booking: Booking; now: Date; 
   const phase = bookingPhase(b, now);
   return (
     <li>
-      <Card className="flex flex-col gap-4 p-3.5 sm:flex-row sm:items-center sm:gap-5">
+      <Card className="group flex flex-col gap-4 p-3.5 sm:flex-row sm:items-center sm:gap-5 transition duration-200 motion-safe:hover:-translate-y-0.5 hover:shadow-lg hover:shadow-ink/5">
         <Link href={`/booking/${b.id}`} className="relative block h-36 shrink-0 overflow-hidden rounded-xl sm:h-[112px] sm:w-[180px]">
-          <Image src={venuePhoto(b)} alt="" fill sizes="180px" className="object-cover" />
+          <Photo src={venuePhoto(b)} alt="" fill sizes="180px" className="object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.03]" />
         </Link>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap gap-2">
@@ -118,7 +118,7 @@ function BookingRow({ booking: b, now, onRate }: { booking: Booking; now: Date; 
             {b.rating && <Stars value={b.rating.stars} size={14} />}
           </p>
         </div>
-        <div className="flex shrink-0 gap-2 sm:flex-col">
+        <div className="flex flex-wrap gap-2 sm:shrink-0 sm:flex-col">
           <ButtonLink href={`/booking/${b.id}`} size="sm" variant="outline" className="flex-1 sm:flex-none">
             {t('web.bookings.view')}
           </ButtonLink>
@@ -133,7 +133,7 @@ function BookingRow({ booking: b, now, onRate }: { booking: Booking; now: Date; 
             </button>
           )}
           {phase === 'cancelled' && b.refund && (
-            <ButtonLink href={`/booking/${b.id}/refund`} size="sm" variant="soft" className="flex-1 sm:flex-none">
+            <ButtonLink href={`/booking/${b.id}/refund`} size="sm" variant="soft" className="h-auto! min-h-9 flex-1 py-1.5 text-center whitespace-normal! sm:flex-none">
               {t('web.cancelled.track')}
             </ButtonLink>
           )}
