@@ -14,8 +14,9 @@ export type LocationEntry = {
   courts?: number;
   /** Shown for the launch area (e.g. "15 wards · 11 venues"). */
   wardCount?: number;
-  lat: number;
-  lng: number;
+  /** Missing for areas an admin added: they are skipped when finding the nearest area. */
+  lat?: number;
+  lng?: number;
 };
 
 export type WardEntry = {
@@ -35,7 +36,9 @@ export const LAUNCH_WARD_ID = 'ward-89';
  * Only the launch area and ward can be chosen (owner request, 13 Dec 2026); the rest are listed
  * but not selectable. Widen these two checks as more places go live.
  */
-export const isOpenLocation = (id: string | null | undefined) => id === LAUNCH_LOCATION_ID;
+/** Areas the database marks active. Empty until it has loaded, when only the launch area counts. */
+export const OPEN_LOCATIONS = new Set<string>();
+export const isOpenLocation = (id: string | null | undefined) => !!id && (OPEN_LOCATIONS.size ? OPEN_LOCATIONS.has(id) : id === LAUNCH_LOCATION_ID);
 export const isOpenWard = (id: string | null | undefined) => id === LAUNCH_WARD_ID;
 
 export const LOCATIONS: LocationEntry[] = [
@@ -82,6 +85,7 @@ function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number) {
 export function nearestLocation(lat: number, lng: number, maxKm = 25): LocationEntry | null {
   let best: { loc: LocationEntry; km: number } | null = null;
   for (const loc of LOCATIONS) {
+    if (loc.lat === undefined || loc.lng === undefined) continue;
     const km = haversineKm(lat, lng, loc.lat, loc.lng);
     if (!best || km < best.km) best = { loc, km };
   }

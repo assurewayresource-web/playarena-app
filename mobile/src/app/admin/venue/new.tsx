@@ -13,6 +13,8 @@ import { AdminPage, adminStyles, Label, Loading, showFailure } from '@/features/
 import { formatHour } from '@/lib/format';
 import { colors } from '@/theme/tokens';
 
+const AMENITIES = ['parking', 'cctv', 'changingRoom', 'powerBackup', 'drinkingWater', 'washroom'] as const;
+
 /** Screen 41 — Add venue: basic details. Sports and courts are added next, on the venue's own page. With `id` it edits that venue. */
 export default function AddVenue() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -31,15 +33,24 @@ function VenueForm({ existing }: { existing?: AdminVenue }) {
   const { t, i18n } = useTranslation();
   const ta = i18n.language === 'ta';
   const areas = useAreas();
-  const { addVenue, updateVenue } = useAdminWrites();
-  const [name, setName] = useState(existing?.name_en ?? '');
-  const [nameTa, setNameTa] = useState(existing && existing.name_ta !== existing.name_en ? existing.name_ta : '');
+  const { addVenue, updateVenue, addLocation } = useAdminWrites();
+  const [newArea, setNewArea] = useState(false);
+  const [areaName, setAreaName] = useState('');
+  const [areaWard, setAreaWard] = useState('');
+  const [areaBusy, setAreaBusy] = useState(false);
+  // One name field, in the language the admin uses. The other language keeps its text on edit and gets a copy on a new venue.
+  const [name, setName] = useState((ta ? existing?.name_ta : existing?.name_en) ?? '');
+  const names = () => ({
+    name: ta ? (existing?.name_en ?? name.trim()) : name.trim(),
+    nameTa: ta ? name.trim() : existing && existing.name_ta !== existing.name_en ? existing.name_ta : name.trim(),
+  });
   const [wardId, setWardId] = useState<string | null>(existing?.ward_id ?? null);
   const [address, setAddress] = useState(existing?.address_en ?? '');
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(existing?.lat != null && existing.lng != null ? { lat: existing.lat, lng: existing.lng } : null);
   const [opens, setOpens] = useState(existing ? parseInt(existing.opens_at, 10) : 9);
   const [closes, setCloses] = useState(existing ? parseInt(existing.closes_at, 10) : 22);
   const [mapUrl, setMapUrl] = useState(existing?.map_url ?? '');
+  const [amenities, setAmenities] = useState<string[]>(existing?.amenities ?? []);
   const [busy, setBusy] = useState<'draft' | 'next' | null>(null);
   const link = mapUrl.trim();
   const linkOk = link === '' || /^https:\/\/\S+$/.test(link);
@@ -59,13 +70,13 @@ function VenueForm({ existing }: { existing?: AdminVenue }) {
   const saveEdit = () => {
     setBusy('next');
     updateVenue(existing!.id, {
-      name: name.trim(),
-      nameTa: nameTa.trim(),
+      ...names(),
       wardId: wardId!,
       address: address.trim(),
       lat: pin?.lat ?? null,
       lng: pin?.lng ?? null,
       mapUrl: link || null,
+      amenities,
       opens,
       closes,
     }).then(
@@ -81,13 +92,13 @@ function VenueForm({ existing }: { existing?: AdminVenue }) {
     setBusy(next ? 'next' : 'draft');
     // A venue starts hidden from players; it is published from its page once it has courts.
     addVenue({
-      name: name.trim(),
-      nameTa: nameTa.trim(),
+      ...names(),
       wardId: wardId!,
       address: address.trim(),
       lat: pin?.lat ?? null,
       lng: pin?.lng ?? null,
       mapUrl: link || null,
+      amenities,
       opens,
       closes,
       publish: false,
@@ -129,7 +140,6 @@ function VenueForm({ existing }: { existing?: AdminVenue }) {
       }
     >
       <TextField label={t('admin.venueName')} value={name} onChangeText={setName} maxLength={80} />
-      <TextField label={t('admin.tamilName')} value={nameTa} onChangeText={setNameTa} maxLength={80} />
       <Label>{t('admin.location')}</Label>
       <View style={adminStyles.wrap}>
         {areas.data?.flatMap((a) =>
@@ -137,7 +147,33 @@ function VenueForm({ existing }: { existing?: AdminVenue }) {
             <Chip key={w.id} label={`${ta ? a.name_ta : a.name_en} · ${t('admin.ward', { number: w.number })}`} selected={wardId === w.id} onPress={() => setWardId(w.id)} />
           )),
         )}
+        <Chip role="button" label={`+ ${t('admin.newArea')}`} selected={newArea} onPress={() => setNewArea(!newArea)} />
       </View>
+      {newArea ? (
+        <View style={adminStyles.card}>
+          <TextField label={t('admin.locationName')} value={areaName} onChangeText={setAreaName} maxLength={60} />
+          <TextField label={t('admin.wardNumber')} value={areaWard} onChangeText={(v) => setAreaWard(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={3} />
+          <AppText variant="body" color={colors.muted}>
+            {t('admin.locationNote')}
+          </AppText>
+          <Button
+            label={t('admin.saveLocation')}
+            disabled={areaName.trim().length < 2 || !Number(areaWard)}
+            loading={areaBusy}
+            onPress={() => {
+              setAreaBusy(true);
+              addLocation(areaName.trim(), '', Number(areaWard))
+                .then((id) => {
+                  setWardId(id);
+                  setNewArea(false);
+                  setAreaName('');
+                  setAreaWard('');
+                }, showFailure(t('admin.saveFailed')))
+                .finally(() => setAreaBusy(false));
+            }}
+          />
+        </View>
+      ) : null}
       <TextField label={t('admin.address')} value={address} onChangeText={setAddress} maxLength={200} />
       <TextField
         label={t('admin.mapLink')}
@@ -161,6 +197,12 @@ function VenueForm({ existing }: { existing?: AdminVenue }) {
         }
         onPress={() => void locate()}
       />
+      <Label>{t('admin.amenities')}</Label>
+      <View style={adminStyles.wrap}>
+        {AMENITIES.map((a) => (
+          <Chip key={a} role="button" label={t(`venueDetail.amenities.${a}`)} selected={amenities.includes(a)} onPress={() => setAmenities(amenities.includes(a) ? amenities.filter((x) => x !== a) : [...amenities, a])} />
+        ))}
+      </View>
       <View style={adminStyles.row}>
         {hours(t('admin.opens'), opens, setOpens, 5, closes - 1)}
         {hours(t('admin.closes'), closes, setCloses, opens + 1, 23)}

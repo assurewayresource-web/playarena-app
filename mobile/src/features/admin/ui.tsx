@@ -57,6 +57,24 @@ export function Stepper({ label, value, onMinus, onPlus }: { label: string; valu
   );
 }
 
+/** One-of-many choices as a tidy two-column grid of equal-size tiles (long names wrap to two lines). */
+export function OptionGrid<T extends string>({ options, value, onChange }: { options: { key: T; label: string }[]; value: T | null; onChange: (key: T) => void }) {
+  return (
+    <View style={styles.optionGrid} accessibilityRole="radiogroup">
+      {options.map((o) => {
+        const on = o.key === value;
+        return (
+          <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[styles.option, on && styles.optionOn]}>
+            <AppText variant="body" weight={on ? 'semibold' : 'medium'} color={on ? colors.primary : colors.ink2} numberOfLines={2} align="center">
+              {o.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 export function Label({ children }: { children: string }) {
   return (
     <AppText variant="label" color={colors.ink2}>
@@ -100,6 +118,9 @@ export const adminStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
+  optionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  option: { width: '48%', flexGrow: 1, minHeight: 52, paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center', justifyContent: 'center', borderRadius: radius.lg, borderWidth: 1, borderColor: colors.line2, backgroundColor: colors.white },
+  optionOn: { borderColor: colors.primary, backgroundColor: colors.primary50 },
   safe: { flex: 1, backgroundColor: colors.bg3 },
   content: { padding: gutter, paddingBottom: 32, gap: 14 },
   footer: { paddingHorizontal: gutter, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white },

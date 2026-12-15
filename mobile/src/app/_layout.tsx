@@ -13,6 +13,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { loadBookedSlots } from '@/features/booking/remote';
 import { loadRules } from '@/features/rules/load';
 import { loadEvents } from '@/features/events/load';
+import { loadLocations } from '@/features/location/load';
 import { startForegroundRefresh } from '@/features/sync/refresh';
 import { loadCatalog } from '@/features/venues/load';
 import { startSessionListener } from '@/stores/session';
@@ -37,7 +38,7 @@ export default function RootLayout() {
   // Screens read venues synchronously, so they are fetched once before the first screen.
   const [catalogReady, setCatalogReady] = useState(false);
   useEffect(() => {
-    void Promise.all([loadCatalog(), loadBookedSlots(), loadRules(), loadEvents()]).finally(() => setCatalogReady(true));
+    void Promise.all([loadCatalog().then(loadLocations), loadBookedSlots(), loadRules(), loadEvents()]).finally(() => setCatalogReady(true));
   }, []);
 
   useEffect(() => startSessionListener(), []);

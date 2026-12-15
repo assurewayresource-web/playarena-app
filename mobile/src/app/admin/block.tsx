@@ -10,6 +10,7 @@ import { Chip } from '@/components/Chip';
 import { TextField } from '@/components/TextField';
 import { UNIT, previewBlock, useAdminWrites, useHasPin, useVenues, type BlockInput, type BlockReason, type SportCode } from '@/features/admin/api';
 import { weekdayOf } from '@/features/admin/blocks';
+import { DateField } from '@/features/admin/DateField';
 import { AdminPage, adminStyles, Label, Loading, Stepper, showFailure } from '@/features/admin/ui';
 import { dateKey } from '@/features/venues/availability';
 import { formatRupees } from '@/features/booking/pricing';
@@ -17,10 +18,6 @@ import { formatHour } from '@/lib/format';
 import { colors, radius } from '@/theme/tokens';
 
 const REASONS: BlockReason[] = ['holiday', 'maintenance', 'rain', 'power', 'event', 'coaching'];
-const addDays = (key: string, n: number) => {
-  const [y, m, d] = key.split('-').map(Number);
-  return dateKey(new Date(y, m - 1, d + n));
-};
 
 /** Screen 48 — Block slots. Cancelling players' bookings needs the admin PIN. */
 export default function BlockSlots() {
@@ -70,7 +67,6 @@ export default function BlockSlots() {
 
   const n = affected?.bookings ?? 0;
   const needsNewPin = hasPin.data === false;
-  const dateLabel = (k: string) => new Date(`${k}T00:00:00`).toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
   const ready = affected !== null && (n === 0 || /^\d{4,6}$/.test(pin));
 
   const confirm = async () => {
@@ -115,8 +111,8 @@ export default function BlockSlots() {
       </View>
 
       <View style={adminStyles.row}>
-        <Stepper label={weekly ? t('admin.startingOn') : t('admin.date')} value={dateLabel(from)} onMinus={from > today ? () => { setFrom(addDays(from, -1)); if (to < addDays(from, -1)) setTo(addDays(from, -1)); } : undefined} onPlus={() => { setFrom(addDays(from, 1)); if (to < addDays(from, 1)) setTo(addDays(from, 1)); }} />
-        {!weekly ? <Stepper label={t('admin.lastDay')} value={dateLabel(to)} onMinus={to > from ? () => setTo(addDays(to, -1)) : undefined} onPlus={() => setTo(addDays(to, 1))} /> : null}
+        <DateField label={weekly ? t('admin.startingOn') : t('admin.date')} value={from} min={today} onChange={(k) => { setFrom(k); if (to < k) setTo(k); }} />
+        {!weekly ? <DateField label={t('admin.lastDay')} value={to} min={from} onChange={setTo} /> : null}
       </View>
       <View style={adminStyles.row}>
         <AppText variant="bodyLg" style={adminStyles.flex}>

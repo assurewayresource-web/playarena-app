@@ -1,12 +1,11 @@
 import Feather from '@expo/vector-icons/Feather';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useCallback } from 'react';
+import { Pressable, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
 import { useAdminWrites, useAreas, useVenues } from '@/features/admin/api';
 import { AdminPage, adminStyles, Badge, Loading, showFailure } from '@/features/admin/ui';
 import { colors } from '@/theme/tokens';
@@ -20,26 +19,7 @@ export default function Venues() {
   // Always show the current state, as a player's phone would get it.
   const refetch = venues.refetch;
   useFocusEffect(useCallback(() => void refetch(), [refetch]));
-  const { addLocation } = useAdminWrites();
-  const [adding, setAdding] = useState(false);
-  const [name, setName] = useState('');
-  const [nameTa, setNameTa] = useState('');
-  const [ward, setWard] = useState('');
-  const [busy, setBusy] = useState(false);
-  const valid = name.trim().length > 1 && Number(ward) > 0;
-
-  const save = () => {
-    setBusy(true);
-    addLocation(name.trim(), nameTa.trim(), Number(ward))
-      .then(() => {
-        setAdding(false);
-        setName('');
-        setNameTa('');
-        setWard('');
-      }, showFailure(t('admin.saveFailed')))
-      .finally(() => setBusy(false));
-  };
-
+  const { setLocationOpen } = useAdminWrites();
   return (
     <AdminPage title={t('admin.locationsVenues')} footer={<Button label={t('admin.addVenue')} onPress={() => router.push('/admin/venue/new')} />}>
       {!venues.data || !areas.data ? (
@@ -55,9 +35,19 @@ export default function Venues() {
                 <AppText variant="bodyLg" weight="bold">
                   {ta ? area.name_ta : area.name_en}
                 </AppText>
-                <AppText variant="body" color={colors.muted}>
+                <AppText variant="body" color={colors.muted} style={adminStyles.flex}>
                   · {t('admin.venueCount', { count: list.length })}
                 </AppText>
+                <AppText variant="caption" weight="semibold" color={area.status === 'active' ? colors.success : colors.muted}>
+                  {t(area.status === 'active' ? 'admin.areaOpen' : 'admin.areaSoon')}
+                </AppText>
+                <Switch
+                  value={area.status === 'active'}
+                  onValueChange={(on) => void setLocationOpen(area.id, on).catch(showFailure(t('admin.saveFailed')))}
+                  accessibilityLabel={t('admin.areaOpenHint')}
+                  trackColor={{ false: colors.line2, true: colors.primary }}
+                  thumbColor={colors.white}
+                />
               </View>
               {list.map((v) => (
                 <Pressable key={v.id} onPress={() => router.push({ pathname: '/admin/venue/[id]', params: { id: v.id } })} accessibilityRole="button" style={[adminStyles.card, adminStyles.row]}>
@@ -77,19 +67,6 @@ export default function Venues() {
         })
       )}
 
-      {adding ? (
-        <View style={adminStyles.card}>
-          <TextField label={t('admin.locationName')} value={name} onChangeText={setName} maxLength={60} />
-          <TextField label={t('admin.tamilName')} value={nameTa} onChangeText={setNameTa} maxLength={60} />
-          <TextField label={t('admin.wardNumber')} value={ward} onChangeText={(v) => setWard(v.replace(/\D/g, ''))} keyboardType="number-pad" maxLength={3} />
-          <AppText variant="body" color={colors.muted}>
-            {t('admin.locationNote')}
-          </AppText>
-          <Button label={t('admin.saveLocation')} onPress={save} disabled={!valid} loading={busy} />
-        </View>
-      ) : (
-        <Button variant="outline" label={t('admin.addLocation')} onPress={() => setAdding(true)} />
-      )}
     </AdminPage>
   );
 }

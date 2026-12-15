@@ -1,6 +1,6 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -9,9 +9,10 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { TextField } from '@/components/TextField';
-import { useAdminWrites, useAreas, useVenues } from '@/features/admin/api';
-import { pickPhoto, uploadPhoto, type Picked } from '@/features/admin/media';
-import { AdminPage, adminStyles, Label, Stepper, showFailure } from '@/features/admin/ui';
+import { useAdminWrites, useAreas, useEvents, useVenues, type AdminEvent } from '@/features/admin/api';
+import { deletePhoto, pickPhoto, uploadPhoto, type Picked } from '@/features/admin/media';
+import { DateField } from '@/features/admin/DateField';
+import { AdminPage, adminStyles, Label, Loading, OptionGrid, Stepper, showFailure } from '@/features/admin/ui';
 import { dateKey } from '@/features/venues/availability';
 import { colors, radius } from '@/theme/tokens';
 
@@ -21,51 +22,68 @@ const addDays = (key: string, n: number) => {
   return dateKey(new Date(y, m - 1, d + n));
 };
 
-/** Add a tournament or event; it shows on players' Home straight away. */
+/** Add a tournament or event; it shows on players' Home straight away. With `id` it edits that event. */
 export default function NewEvent() {
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const events = useEvents();
+  const existing = id ? events.data?.find((e) => e.id === id) : undefined;
+  if (id && !existing) {
+    return (
+      <AdminPage title="">
+        <Loading error={events.error} retry={() => void events.refetch()} />
+      </AdminPage>
+    );
+  }
+  return <EventForm existing={existing} />;
+}
+
+function EventForm({ existing }: { existing?: AdminEvent }) {
   const { t, i18n } = useTranslation();
   const ta = i18n.language === 'ta';
   const areas = useAreas();
   const venues = useVenues();
-  const { addEvent } = useAdminWrites();
+  const { addEvent, updateEvent } = useAdminWrites();
   const today = dateKey(new Date());
-  const [title, setTitle] = useState('');
-  const [titleTa, setTitleTa] = useState('');
-  const [about, setAbout] = useState('');
-  const [aboutTa, setAboutTa] = useState('');
-  const [date, setDate] = useState(addDays(today, 7));
-  const [hour, setHour] = useState(9);
-  const [area, setArea] = useState<string | undefined>();
-  const [venueId, setVenueId] = useState<string | null>(null);
-  const [sport, setSport] = useState<(typeof SPORTS)[number] | null>(null);
+  // Single fields in the admin's language; the other language keeps its text (players see the English one when Tamil is empty).
+  const [title, setTitle] = useState((ta ? (existing?.title_ta ?? existing?.title_en) : existing?.title_en) ?? '');
+  const [about, setAbout] = useState((ta ? (existing?.description_ta ?? existing?.description_en) : existing?.description_en) ?? '');
+  const [date, setDate] = useState(existing?.starts_on ?? addDays(today, 7));
+  const [hour, setHour] = useState(existing?.start_hour ?? 9);
+  const [area, setArea] = useState<string | undefined>(existing?.location_id);
+  const [venueId, setVenueId] = useState<string | null>(existing?.venue_id ?? null);
+  const [sport, setSport] = useState<(typeof SPORTS)[number] | null>((existing?.sport_code as (typeof SPORTS)[number] | null | undefined) ?? null);
   const [photo, setPhoto] = useState<Picked | null>(null);
   const [busy, setBusy] = useState(false);
 
   const location = area ?? areas.data?.[0]?.id;
   const wards = areas.data?.find((a) => a.id === location)?.wards.map((w) => w.id) ?? [];
   const here = venues.data?.filter((v) => wards.includes(v.ward_id)) ?? [];
-  const day = (k: string) => new Date(`${k}T00:00:00`).toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   const valid = title.trim().length > 0 && !!location;
 
   const save = async () => {
     if (!location) return;
     setBusy(true);
     try {
-      const imageUrl = photo ? await uploadPhoto('events', photo) : null;
-      await addEvent({
+      const imageUrl = photo ? await uploadPhoto('events', photo) : (existing?.image_url ?? null);
+      const fields = {
         location_id: location,
         venue_id: venueId,
         sport_code: sport,
-        title_en: title.trim(),
-        title_ta: titleTa.trim() || null,
-        description_en: about.trim() || null,
-        description_ta: aboutTa.trim() || null,
+        title_en: ta ? (existing?.title_en ?? title.trim()) : title.trim(),
+        title_ta: ta ? title.trim() : (existing?.title_ta ?? null),
+        description_en: ta ? (existing?.description_en ?? (about.trim() || null)) : about.trim() || null,
+        description_ta: ta ? about.trim() || null : (existing?.description_ta ?? null),
         starts_on: date,
         ends_on: null,
         start_hour: hour,
         image_url: imageUrl,
-        status: 'published',
-      });
+      };
+      if (existing) {
+        await updateEvent(existing.id, fields);
+        if (photo && existing.image_url) await deletePhoto(existing.image_url);
+      } else {
+        await addEvent({ ...fields, status: 'published' });
+      }
       router.back();
     } catch (e) {
       setBusy(false);
@@ -74,7 +92,7 @@ export default function NewEvent() {
   };
 
   return (
-    <AdminPage title={t('admin.eventNew')} footer={<Button label={t('admin.saveEvent')} onPress={() => void save()} disabled={!valid} loading={busy} />}>
+    <AdminPage title={t(existing ? 'admin.eventEdit' : 'admin.eventNew')} footer={<Button label={t(existing ? 'admin.saveChanges' : 'admin.saveEvent')} onPress={() => void save()} disabled={!valid} loading={busy} />}>
       <Label>{t('admin.eventPhoto')}</Label>
       <Pressable
         onPress={() => void pickPhoto().then((p) => p && setPhoto(p)).catch(showFailure(t('admin.uploadFailed')))}
@@ -82,8 +100,8 @@ export default function NewEvent() {
         accessibilityLabel={t(photo ? 'admin.changePhoto' : 'admin.addPhoto')}
         style={[styles.photo, !photo && styles.empty]}
       >
-        {photo ? (
-          <Image source={{ uri: photo.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        {photo || existing?.image_url ? (
+          <Image source={{ uri: photo ? photo.uri : existing!.image_url! }} style={StyleSheet.absoluteFill} contentFit="cover" />
         ) : (
           <>
             <Feather name="image" size={28} color={colors.primary} />
@@ -94,11 +112,9 @@ export default function NewEvent() {
         )}
       </Pressable>
       <TextField label={t('admin.eventTitle')} value={title} onChangeText={setTitle} maxLength={80} />
-      <TextField label={t('admin.eventTitleTa')} value={titleTa} onChangeText={setTitleTa} maxLength={80} />
       <TextField label={t('admin.eventAbout')} value={about} onChangeText={setAbout} maxLength={600} multiline />
-      <TextField label={t('admin.eventAboutTa')} value={aboutTa} onChangeText={setAboutTa} maxLength={600} multiline />
       <View style={adminStyles.row}>
-        <Stepper label={t('admin.eventDate')} value={day(date)} onMinus={date > today ? () => setDate(addDays(date, -1)) : undefined} onPlus={() => setDate(addDays(date, 1))} />
+        <DateField label={t('admin.eventDate')} value={date} onChange={setDate} min={existing && existing.starts_on < today ? existing.starts_on : today} />
         <Stepper label={t('admin.eventHour')} value={`${hour}:00`} onMinus={hour > 5 ? () => setHour(hour - 1) : undefined} onPlus={hour < 22 ? () => setHour(hour + 1) : undefined} />
       </View>
       {(areas.data?.length ?? 0) > 1 ? (
@@ -112,12 +128,7 @@ export default function NewEvent() {
         </>
       ) : null}
       <Label>{t('admin.eventVenue')}</Label>
-      <View style={adminStyles.wrap}>
-        <Chip role="button" label={t('admin.eventNoVenue')} selected={venueId === null} onPress={() => setVenueId(null)} />
-        {here.map((v) => (
-          <Chip key={v.id} role="button" label={ta ? v.name_ta : v.name_en} selected={venueId === v.id} onPress={() => setVenueId(v.id)} />
-        ))}
-      </View>
+      <OptionGrid options={[{ key: '', label: t('admin.eventNoVenue') }, ...here.map((v) => ({ key: v.id, label: ta ? v.name_ta : v.name_en }))]} value={venueId ?? ''} onChange={(k) => setVenueId(k || null)} />
       <Label>{t('admin.eventSport')}</Label>
       <View style={adminStyles.wrap}>
         <Chip role="button" label={t('admin.allSports')} selected={sport === null} onPress={() => setSport(null)} />

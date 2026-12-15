@@ -6,11 +6,10 @@ import { useTranslation } from 'react-i18next';
 import Feather from '@expo/vector-icons/Feather';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
 import { IconButton } from '@/components/IconButton';
 import { UNIT, useAdminWrites, useBlocks, useVenues, type Block } from '@/features/admin/api';
 import { dayStatus } from '@/features/admin/blocks';
-import { AdminPage, adminStyles, Loading, showFailure } from '@/features/admin/ui';
+import { AdminPage, adminStyles, Loading, OptionGrid, showFailure } from '@/features/admin/ui';
 import { dateKey } from '@/features/venues/availability';
 import { formatRupees } from '@/features/booking/pricing';
 import { formatHour } from '@/lib/format';
@@ -55,11 +54,7 @@ export default function Holidays() {
       footer={venue ? <Button label={`+ ${t('admin.addBlock')}`} onPress={() => router.push({ pathname: '/admin/block', params: { venueId: venue.id } })} /> : null}
     >
       {(venues.data?.length ?? 0) > 1 ? (
-        <View style={adminStyles.wrap}>
-          {venues.data!.map((v) => (
-            <Chip key={v.id} label={ta ? v.name_ta : v.name_en} selected={v.id === venue?.id} onPress={() => setVenueId(v.id)} />
-          ))}
-        </View>
+        <OptionGrid options={venues.data!.map((v) => ({ key: v.id, label: ta ? v.name_ta : v.name_en }))} value={venue?.id ?? null} onChange={setVenueId} />
       ) : null}
       {!venue || !blocks.data ? (
         <Loading error={venues.error ?? blocks.error} retry={() => void Promise.all([venues.refetch(), blocks.refetch()])} />

@@ -153,8 +153,7 @@
     "viewAll": "View all",
     "noVenues": "No venues listed here yet. Change your location to see others.",
     "offers": "Offers",
-    "offerTitle": "10% off your first 3 bookings",
-    "offerBody": "Use code PLAY10 at checkout",
+    "offerBody": "Use code {{code}} at checkout",
     "shortTT": "T. Tennis",
     "sportCount_one": "{{count}} sport",
     "sportCount_other": "{{count}} sports",
@@ -166,7 +165,7 @@
     "inDays_other": "In {{count}} days",
     "featured": "Featured venues",
     "eventBody": "Registration isn't open yet.",
-    "offerHow": "PLAY10 is applied for you on the payment screen: 10% off court charges, up to ₹100, on your first 3 bookings."
+    "offerHow": "Enter {{code}} on the payment screen to get this offer. Some offers only apply to certain sports, hours or days; the list there shows which ones work for your booking."
   },
   "venue": {
     "perHour": "/hr",
@@ -979,6 +978,13 @@
     "flatRate": "Same price all day",
     "priceRulesHint": "Different prices for busy hours or days. The newest rule wins.",
     "noRules": "No time-based prices yet. Every hour costs the base price.",
-    "previewTitle": "What players will pay"
+    "previewTitle": "What players will pay",
+    "areaOpen": "Open to players",
+    "areaSoon": "Coming soon",
+    "areaOpenHint": "Players can choose this area when it is open",
+    "eventEdit": "Edit event",
+    "amenities": "Amenities",
+    "delete": "Delete",
+    "newArea": "New area"
   }
 }

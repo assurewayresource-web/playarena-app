@@ -33,6 +33,11 @@ export const COUPONS: Coupon[] = [
   { code: 'WEEKEND20', percent: 20, window: { from: 9, to: 12 }, days: 'weekends' },
 ];
 
+/** The offer Home advertises: the first coupon that has started and not yet expired (so admin changes show up). */
+export function featuredCoupon(today: string): Coupon | undefined {
+  return COUPONS.find((c) => (!c.validFrom || today >= c.validFrom) && (!c.validUntil || today <= c.validUntil));
+}
+
 export type CouponContext = {
   /** Day of the slot, 0 = Sunday. */
   weekday: number;

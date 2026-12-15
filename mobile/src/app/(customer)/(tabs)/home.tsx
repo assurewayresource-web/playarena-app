@@ -14,6 +14,8 @@ import { SPORT_ICONS } from '@/components/SportChip';
 import { slotStart } from '@/features/booking/cancellation';
 import { bookingStatus, daysUntil, describeBooking, inDaysLabel } from '@/features/booking/view';
 import { EVENTS } from '@/features/events/catalog';
+import { featuredCoupon } from '@/features/booking/coupons';
+import { dateKey } from '@/features/venues/availability';
 import { useLiveEvents } from '@/features/events/load';
 import { refreshLive } from '@/features/sync/refresh';
 import { useFeed } from '@/features/notifications/useFeed';
@@ -109,6 +111,10 @@ export default function Home() {
             };
           })
       : [];
+
+  // The advertised offer is whichever coupon admins currently have running.
+  const offer = featuredCoupon(dateKey(now));
+  const offerTitle = offer ? (offer.percent ? t('coupon.generic_percent', { pct: offer.percent }) : t('coupon.generic_flat', { amount: Math.round((offer.flat ?? 0) / 100) })) : '';
 
   const hour = now.getHours();
   const greeting = hour < 12 ? 'home.morning' : hour < 17 ? 'home.afternoon' : 'home.evening';
@@ -357,21 +363,23 @@ export default function Home() {
           </>
         ) : null}
 
-        <SectionTitle title={t('home.offers')} />
-        <Pressable onPress={() => Alert.alert(t('home.offerTitle'), t('home.offerHow'))} accessibilityRole="button" style={styles.offer}>
+        {offer ? <SectionTitle title={t('home.offers')} /> : null}
+        {offer ? (
+        <Pressable onPress={() => Alert.alert(offerTitle, t('home.offerHow', { code: offer.code }))} accessibilityRole="button" style={styles.offer}>
           <View style={styles.offerIcon}>
             <MaterialCommunityIcons name="percent-circle-outline" size={28} color={colors.primary} />
           </View>
           <View style={styles.flex}>
             <AppText variant="heading" weight="bold">
-              {t('home.offerTitle')}
+              {offerTitle}
             </AppText>
             <AppText variant="body" weight="medium" color={colors.primary}>
-              {t('home.offerBody')}
+              {t('home.offerBody', { code: offer.code })}
             </AppText>
           </View>
           <Feather name="chevron-right" size={22} color={colors.primary} />
         </Pressable>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );

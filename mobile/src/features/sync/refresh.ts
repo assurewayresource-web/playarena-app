@@ -2,6 +2,7 @@ import { AppState } from 'react-native';
 
 import { loadBookedSlots, syncServerBookings } from '@/features/booking/remote';
 import { loadEvents } from '@/features/events/load';
+import { loadLocations } from '@/features/location/load';
 import { loadNotices } from '@/features/notifications/notices';
 import { loadRules } from '@/features/rules/load';
 import { syncTickets } from '@/features/support/remote';
@@ -22,7 +23,7 @@ export function refreshLive(force = false): Promise<void> {
   last = Date.now();
   const uid = useSession.getState().user?.uid;
   running = Promise.all([
-    loadCatalog(),
+    loadCatalog().then(loadLocations),
     loadBookedSlots(),
     loadRules(),
     loadEvents(),

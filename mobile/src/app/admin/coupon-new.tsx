@@ -7,7 +7,8 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { TextField } from '@/components/TextField';
 import { useAdminWrites, useAreas } from '@/features/admin/api';
-import { AdminPage, adminStyles, Label, Segmented, Stepper, showFailure } from '@/features/admin/ui';
+import { DateField } from '@/features/admin/DateField';
+import { AdminPage, adminStyles, Label, Segmented, showFailure } from '@/features/admin/ui';
 import { dateKey } from '@/features/venues/availability';
 
 const SPORTS = ['badminton', 'table_tennis', 'chess', 'boxing'] as const;
@@ -35,7 +36,6 @@ export default function CreateCoupon() {
   const [perUser, setPerUser] = useState('1');
   const [total, setTotal] = useState('');
   const [busy, setBusy] = useState(false);
-  const day = (k: string) => new Date(`${k}T00:00:00`).toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
   const number = Number(value);
   const valid = /^[A-Z0-9]{3,20}$/.test(code) && number > 0 && (kind === 'flat' || number <= 100);
   const toggle = (list: string[], set: (l: string[]) => void, item: string) => set(list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
@@ -76,8 +76,8 @@ export default function CreateCoupon() {
         ) : null}
       </View>
       <View style={adminStyles.row}>
-        <Stepper label={t('admin.validFrom')} value={day(from)} onMinus={from > today ? () => setFrom(addDays(from, -1)) : undefined} onPlus={() => { setFrom(addDays(from, 1)); if (until < addDays(from, 1)) setUntil(addDays(from, 1)); }} />
-        <Stepper label={t('admin.validUntil')} value={day(until)} onMinus={until > from ? () => setUntil(addDays(until, -1)) : undefined} onPlus={() => setUntil(addDays(until, 1))} />
+        <DateField label={t('admin.validFrom')} value={from} min={today} onChange={(k) => { setFrom(k); if (until < k) setUntil(k); }} />
+        <DateField label={t('admin.validUntil')} value={until} min={from} onChange={setUntil} />
       </View>
       <Label>{t('admin.appliesTo')}</Label>
       <View style={adminStyles.wrap}>

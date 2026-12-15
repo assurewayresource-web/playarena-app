@@ -40,8 +40,9 @@ function Form({ venue, editing }: { venue: AdminVenue; editing?: SportCode }) {
   const [price, setPrice] = useState(current ? String(current.base_price / 100) : '');
   const [players, setPlayers] = useState(String(current?.max_players ?? 2));
   const [age, setAge] = useState(String(current?.min_age ?? 8));
-  const [about, setAbout] = useState(current?.about_en ?? '');
-  const [aboutTa, setAboutTa] = useState(current?.about_ta ?? '');
+  // One field, in the language the admin uses; the other language's text is left as it was (copied on a new sport).
+  const ta = i18n.language === 'ta';
+  const [about, setAbout] = useState((ta ? current?.about_ta : current?.about_en) ?? '');
   const [visible, setVisible] = useState(current?.visible ?? true);
   const [removed, setRemoved] = useState<number[]>([]);
   const [added, setAdded] = useState<{ name: string; price: number; perPlayer: boolean }[]>([]);
@@ -60,7 +61,7 @@ function Form({ venue, editing }: { venue: AdminVenue; editing?: SportCode }) {
   const save = () => {
     setBusy(true);
     saveSport(
-      { venue_id: venue.id, sport_code: code!, base_price: Number(price) * 100, max_players: Number(players), min_age: Number(age || 0), about_en: about.trim(), about_ta: aboutTa.trim() || about.trim(), visible },
+      { venue_id: venue.id, sport_code: code!, base_price: Number(price) * 100, max_players: Number(players), min_age: Number(age || 0), about_en: ta ? (current?.about_en ?? about.trim()) : about.trim(), about_ta: ta ? about.trim() : current && current.about_ta !== current.about_en ? current.about_ta : about.trim(), visible },
       current?.id,
       added,
       removed,
@@ -102,7 +103,6 @@ function Form({ venue, editing }: { venue: AdminVenue; editing?: SportCode }) {
         </View>
       </View>
       <TextField label={t('admin.about')} value={about} onChangeText={setAbout} maxLength={400} />
-      <TextField label={t('admin.aboutTamil')} value={aboutTa} onChangeText={setAboutTa} maxLength={400} />
 
       <Label>{t('admin.equipment')}</Label>
       <View style={adminStyles.card}>

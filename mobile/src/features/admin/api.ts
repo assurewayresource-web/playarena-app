@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { loadEvents } from '@/features/events/load';
+import { loadLocations } from '@/features/location/load';
 import { loadCatalog } from '@/features/venues/load';
 import { db, limit } from '@/lib/supabase';
 
@@ -85,6 +86,7 @@ export type AdminVenue = {
   address_ta: string;
   lat: number | null;
   lng: number | null;
+  amenities?: string[];
   /** Google Maps link; missing before database script 0007. */
   map_url?: string | null;
   opens_at: string;
@@ -121,7 +123,7 @@ export type AdminTicket = {
   created_at: string;
 };
 export type EventInput = Omit<AdminEvent, 'id'>;
-export type Area = { id: string; name_en: string; name_ta: string; wards: { id: string; number: number }[] };
+export type Area = { id: string; name_en: string; name_ta: string; status: 'active' | 'soon'; wards: { id: string; number: number }[] };
 
 export const UNIT: Record<SportCode, 'court' | 'table' | 'ring'> = { badminton: 'court', table_tennis: 'table', chess: 'table', boxing: 'ring' };
 
@@ -157,7 +159,7 @@ export const useTickets = () =>
 export const useAreas = () =>
   useQuery({
     queryKey: ['admin', 'areas'],
-    queryFn: () => rows<Area[]>(db().from('locations').select('id, name_en, name_ta, wards(id, number)').order('name_en').abortSignal(limit())),
+    queryFn: () => rows<Area[]>(db().from('locations').select('id, name_en, name_ta, status, wards(id, number)').order('name_en').abortSignal(limit())),
   });
 
 /** Everything touched since the start of last month: enough for every period on the overview. */
@@ -234,6 +236,7 @@ export function useAdminWrites() {
   const done = async () => {
     await client.invalidateQueries({ queryKey: ['admin'] });
     await loadCatalog(); // so this phone's customer screens show the change too
+    await loadLocations();
   };
   const insert = <T>(table: string, row: object) => rows<T>(db().from(table).insert(row).select().abortSignal(limit()).single());
   const update = (table: string, id: string | number, row: object) =>
@@ -245,10 +248,12 @@ export function useAdminWrites() {
     async addLocation(name: string, nameTa: string, ward: number) {
       const id = unique(name, 'area');
       await insert('locations', { id, name_en: name, name_ta: nameTa || name, status: 'soon' });
-      await insert('wards', { id: `ward-${ward}-${id}`.slice(0, 60), location_id: id, number: ward });
+      const wardId = `ward-${ward}-${id}`.slice(0, 60);
+      await insert('wards', { id: wardId, location_id: id, number: ward });
       await done();
+      return wardId;
     },
-    async addVenue(v: { name: string; nameTa: string; wardId: string; address: string; lat: number | null; lng: number | null; mapUrl: string | null; opens: number; closes: number; publish: boolean }) {
+    async addVenue(v: { name: string; nameTa: string; wardId: string; address: string; lat: number | null; lng: number | null; mapUrl: string | null; amenities: string[]; opens: number; closes: number; publish: boolean }) {
       const id = unique(v.name, 'venue');
       await insert('venues', {
         id,
@@ -260,6 +265,7 @@ export function useAdminWrites() {
         lat: v.lat,
         lng: v.lng,
         map_url: v.mapUrl,
+        amenities: v.amenities,
         opens_at: `${v.opens}:00`,
         closes_at: `${v.closes}:00`,
         status: v.publish ? 'active' : 'draft',
@@ -267,8 +273,8 @@ export function useAdminWrites() {
       await done();
       return id;
     },
-    async updateVenue(id: string, v: { name: string; nameTa: string; wardId: string; address: string; lat: number | null; lng: number | null; mapUrl: string | null; opens: number; closes: number }) {
-      await update('venues', id, { map_url: v.mapUrl, ward_id: v.wardId, name_en: v.name, name_ta: v.nameTa || v.name, address_en: v.address, address_ta: v.address, lat: v.lat, lng: v.lng, opens_at: `${v.opens}:00`, closes_at: `${v.closes}:00` });
+    async updateVenue(id: string, v: { name: string; nameTa: string; wardId: string; address: string; lat: number | null; lng: number | null; mapUrl: string | null; amenities: string[]; opens: number; closes: number }) {
+      await update('venues', id, { amenities: v.amenities, map_url: v.mapUrl, ward_id: v.wardId, name_en: v.name, name_ta: v.nameTa || v.name, address_en: v.address, address_ta: v.address, lat: v.lat, lng: v.lng, opens_at: `${v.opens}:00`, closes_at: `${v.closes}:00` });
       await done();
     },
     async cancelBooking(code: string, refundPct: number, pin: string) {
@@ -280,12 +286,21 @@ export function useAdminWrites() {
       await rows<unknown>(db().rpc('admin_reply_ticket', { p_code: code, p_reply: reply, p_close: close }).abortSignal(limit()));
       await client.invalidateQueries({ queryKey: ['admin', 'tickets'] });
     },
+    async setLocationOpen(id: string, open: boolean) {
+      await update('locations', id, { status: open ? 'active' : 'soon' });
+      await done();
+    },
     async setVenuePhotos(id: string, urls: string[]) {
       await update('venues', id, { photo_urls: urls });
       await done();
     },
     async addEvent(e: EventInput) {
       await insert('events', e);
+      await client.invalidateQueries({ queryKey: ['admin', 'events'] });
+      await loadEvents();
+    },
+    async updateEvent(id: string, e: Partial<EventInput>) {
+      await update('events', id, e);
       await client.invalidateQueries({ queryKey: ['admin', 'events'] });
       await loadEvents();
     },

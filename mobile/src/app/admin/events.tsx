@@ -23,7 +23,7 @@ export default function Events() {
   const ask = (e: AdminEvent) =>
     Alert.alert(t('admin.removeEventTitle'), t('admin.removeEventBody'), [
       { text: t('common.close'), style: 'cancel' },
-      { text: t('admin.remove'), style: 'destructive', onPress: () => void removeEvent(e.id).then(() => (e.image_url ? deletePhoto(e.image_url) : undefined)).catch(failed) },
+      { text: t('admin.delete'), style: 'destructive', onPress: () => void removeEvent(e.id).then(() => (e.image_url ? deletePhoto(e.image_url) : undefined)).catch(failed) },
     ]);
 
   return (
@@ -64,9 +64,14 @@ export default function Events() {
                   thumbColor={colors.white}
                 />
               </View>
-              <AppText variant="body" weight="bold" color={colors.error} onPress={() => ask(e)} accessibilityRole="button">
-                {t('admin.remove')}
-              </AppText>
+              <View style={adminStyles.row}>
+                <AppText variant="body" weight="bold" color={colors.primary} onPress={() => router.push({ pathname: '/admin/event-new', params: { id: e.id } })} accessibilityRole="button" style={adminStyles.flex}>
+                  {t('account.edit')}
+                </AppText>
+                <AppText variant="body" weight="bold" color={colors.error} onPress={() => ask(e)} accessibilityRole="button">
+                  {t('admin.delete')}
+                </AppText>
+              </View>
             </View>
           );
         })

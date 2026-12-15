@@ -37,7 +37,7 @@ export function PhotoStrip({ venueId, urls }: { venueId: string; urls: string[] 
     Alert.alert(t('admin.removePhotoTitle'), t('admin.removePhotoBody'), [
       { text: t('common.close'), style: 'cancel' },
       {
-        text: t('admin.remove'),
+        text: t('admin.delete'),
         style: 'destructive',
         onPress: () => {
           setBusy(true);
@@ -65,7 +65,7 @@ export function PhotoStrip({ venueId, urls }: { venueId: string; urls: string[] 
         {urls.map((url, i) => (
           <View key={url} style={styles.item}>
             <Image source={{ uri: url }} style={styles.photo} contentFit="cover" />
-            <Pressable onPress={() => remove(url)} disabled={busy} accessibilityRole="button" accessibilityLabel={t('admin.remove')} style={styles.x}>
+            <Pressable onPress={() => remove(url)} disabled={busy} accessibilityRole="button" accessibilityLabel={t('admin.delete')} style={styles.x}>
               <Feather name="x" size={16} color={colors.white} />
             </Pressable>
             {i === 0 ? (
