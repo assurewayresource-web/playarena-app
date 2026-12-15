@@ -986,6 +986,7 @@
     "amenities": "Amenities",
     "delete": "Delete",
     "newArea": "New area",
-    "deleteEvent": "Delete this event"
+    "deleteEvent": "Delete this event",
+    "customPercent": "Or type any percentage (0–100)"
   }
 }

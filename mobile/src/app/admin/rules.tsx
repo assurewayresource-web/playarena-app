@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { TextField } from '@/components/TextField';
 import { useAdminWrites, useAreas, useRules, type BookingRules } from '@/features/admin/api';
 import { AdminPage, adminStyles, Badge, Label, Loading, Stepper, showFailure } from '@/features/admin/ui';
 import { colors } from '@/theme/tokens';
@@ -30,14 +31,6 @@ export default function Rules() {
   const set = <K extends keyof Editable>(key: K, value: Editable[K]) => setEdits((e) => ({ ...e, [key]: value }));
   const name = areas.data?.find((a) => a.id === current);
 
-  const toggle = (key: 'allow_transfer' | 'boxing_guardian', label: string) => (
-    <View style={adminStyles.row}>
-      <AppText variant="bodyLg" style={adminStyles.flex}>
-        {label}
-      </AppText>
-      <Switch value={draft[key]} onValueChange={(on) => set(key, on)} accessibilityLabel={label} trackColor={{ false: colors.line2, true: colors.primary }} thumbColor={colors.white} />
-    </View>
-  );
   const charge = (key: 'early_charge_pct' | 'late_charge_pct', label: string) => (
     <View style={{ gap: 8 }}>
       <Label>{label}</Label>
@@ -46,6 +39,14 @@ export default function Rules() {
           <Chip key={c} label={`${c}%`} selected={draft[key] === c} onPress={() => set(key, c)} />
         ))}
       </View>
+      <TextField
+        label={t('admin.customPercent')}
+        value={String(draft[key])}
+        onChangeText={(v) => set(key, clamp(Number(v.replace(/\D/g, '')) || 0, 0, 100))}
+        keyboardType="number-pad"
+        maxLength={3}
+        right={<AppText variant="bodyLg" weight="semibold" color={colors.muted}>%</AppText>}
+      />
     </View>
   );
 
@@ -105,13 +106,6 @@ export default function Rules() {
               </AppText>
               <Badge tone="success" label={t('admin.fullRefund')} />
             </View>
-          </View>
-          <AppText variant="body" weight="bold" color={colors.muted}>
-            {t('admin.other')}
-          </AppText>
-          <View style={adminStyles.card}>
-            {toggle('allow_transfer', t('admin.allowTransfer'))}
-            {toggle('boxing_guardian', t('admin.guardian'))}
           </View>
         </>
       )}
