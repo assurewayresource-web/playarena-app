@@ -9,7 +9,6 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { TextField } from '@/components/TextField';
 import { UNIT, previewBlock, useAdminWrites, useHasPin, useVenues, type BlockInput, type BlockReason, type SportCode } from '@/features/admin/api';
-import { weekdayOf } from '@/features/admin/blocks';
 import { DateField } from '@/features/admin/DateField';
 import { AdminPage, adminStyles, Label, Loading, Stepper, showFailure } from '@/features/admin/ui';
 import { dateKey } from '@/features/venues/availability';
@@ -36,7 +35,6 @@ export default function BlockSlots() {
   const [wholeDay, setWholeDay] = useState(true);
   const [startHour, setStartHour] = useState(9);
   const [endHour, setEndHour] = useState(11);
-  const [weekly, setWeekly] = useState(false);
   const [reason, setReason] = useState<BlockReason>('maintenance');
   const [note, setNote] = useState('');
   const [pin, setPinText] = useState('');
@@ -47,11 +45,11 @@ export default function BlockSlots() {
     sport_code: target?.sport ?? null,
     court_no: target?.court ?? null,
     date_from: from,
-    date_to: weekly ? null : to,
+    date_to: to,
     start_hour: wholeDay ? null : startHour,
     end_hour: wholeDay ? null : endHour,
-    recurrence: weekly ? 'weekly' : 'none',
-    weekday: weekly ? weekdayOf(from) : null,
+    recurrence: 'none',
+    weekday: null,
     reason,
     note: note.trim() || null,
   };
@@ -111,8 +109,8 @@ export default function BlockSlots() {
       </View>
 
       <View style={adminStyles.row}>
-        <DateField label={weekly ? t('admin.startingOn') : t('admin.date')} value={from} min={today} onChange={(k) => { setFrom(k); if (to < k) setTo(k); }} />
-        {!weekly ? <DateField label={t('admin.lastDay')} value={to} min={from} onChange={setTo} /> : null}
+        <DateField label={t('admin.date')} value={from} min={today} onChange={(k) => { setFrom(k); if (to < k) setTo(k); }} />
+        <DateField label={t('admin.lastDay')} value={to} min={from} onChange={setTo} />
       </View>
       <View style={adminStyles.row}>
         <AppText variant="bodyLg" style={adminStyles.flex}>
@@ -126,12 +124,6 @@ export default function BlockSlots() {
           <Stepper label={t('admin.to')} value={formatHour(endHour)} onMinus={() => setEndHour(Math.max(startHour + 1, endHour - 1))} onPlus={() => setEndHour(Math.min(24, endHour + 1))} />
         </View>
       ) : null}
-      <View style={adminStyles.row}>
-        <AppText variant="bodyLg" style={adminStyles.flex}>
-          {t('admin.repeatWeekly', { day: t(`admin.dayFull_${weekdayOf(from) as 1}`) })}
-        </AppText>
-        <Switch value={weekly} onValueChange={setWeekly} accessibilityLabel={t('admin.repeatWeekly', { day: '' })} trackColor={{ false: colors.line2, true: colors.primary }} thumbColor={colors.white} />
-      </View>
 
       <Label>{t('admin.reason')}</Label>
       <View style={adminStyles.wrap}>
