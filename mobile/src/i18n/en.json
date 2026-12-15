@@ -993,6 +993,7 @@
     "searchVenues": "Search venues",
     "searchEvents": "Search events",
     "eventVenueOther": "Or type another venue",
+    "searchPricing": "Search venue or sport",
     "areaOpen": "Open to players",
     "areaSoon": "Coming soon",
     "areaOpenHint": "Players can choose this area when it is open",

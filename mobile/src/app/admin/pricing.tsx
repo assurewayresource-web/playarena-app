@@ -1,21 +1,47 @@
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
+import { SearchField } from '@/components/SearchField';
 import { SPORT_ICONS } from '@/components/SportChip';
 import { TextField } from '@/components/TextField';
 import { useAdminWrites, useVenues, type AdminSport, type AdminVenue } from '@/features/admin/api';
 import { AdminPage, adminStyles, Badge, Label, Loading, Stepper, showFailure } from '@/features/admin/ui';
 import { priceAt } from '@/features/booking/priceRules';
 import { formatRupees } from '@/features/booking/pricing';
+import { getVenue, type ImageSource } from '@/features/venues/catalog';
 import { formatHour } from '@/lib/format';
 import { colors, radius } from '@/theme/tokens';
+
+const SAMPLE_COVER: ImageSource = require('../../../assets/images/sports/badminton-hall.jpg');
+
+/** A venue photo with a dark fade at the bottom, so white text on top stays readable. */
+function Photo({ image, id }: { image: ImageSource; id: string }) {
+  return (
+    <>
+      <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Svg width="100%" height="100%">
+          <Defs>
+            <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0.1" stopColor={colors.ink} stopOpacity={0.15} />
+              <Stop offset="1" stopColor={colors.ink} stopOpacity={0.85} />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
+        </Svg>
+      </View>
+    </>
+  );
+}
 
 const DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 const PREVIEW_HOURS = [9, 12, 15, 18, 21];
@@ -26,6 +52,8 @@ export default function Pricing() {
   const { sportId } = useLocalSearchParams<{ sportId?: string }>();
   const { t, i18n } = useTranslation();
   const venues = useVenues();
+  const [text, setText] = useState('');
+  const needle = text.trim().toLowerCase();
   const found = venues.data?.flatMap((v) => v.venue_sports.map((s) => ({ v, s }))).find(({ s }) => String(s.id) === sportId);
 
   if (found) return <Form venue={found.v} sport={found.s} />;
@@ -35,18 +63,23 @@ export default function Pricing() {
         <Loading error={venues.error} retry={() => void venues.refetch()} />
       ) : (
         <>
+          <SearchField value={text} onChangeText={setText} placeholder={t('admin.searchPricing')} clearLabel={t('common.close')} autoCorrect={false} />
           <AppText variant="body" color={colors.muted}>
             {t('admin.pricingHint')}
           </AppText>
           {venues.data
             .filter((v) => v.venue_sports.length > 0)
+            .filter((v) => !needle || `${v.name_en} ${v.name_ta} ${v.venue_sports.map((x) => t(`sports.${x.sport_code}`)).join(' ')}`.toLowerCase().includes(needle))
             .map((v) => (
               <View key={v.id} style={[adminStyles.card, styles.venue]}>
-                <View style={[adminStyles.row, styles.venueHead]}>
-                  <AppText variant="heading" weight="bold" style={adminStyles.flex} numberOfLines={1}>
+                <View style={styles.banner}>
+                  <Photo image={v.photo_urls?.[0] ? { uri: v.photo_urls[0] } : (getVenue(v.id)?.cover ?? SAMPLE_COVER)} id={`priceBanner${v.id}`} />
+                  <View style={styles.badge}>
+                    <Badge tone={v.status === 'active' ? 'success' : 'plain'} label={t(`admin.status_${v.status}`)} />
+                  </View>
+                  <AppText variant="heading" weight="bold" color={colors.white} numberOfLines={2} style={styles.bannerTitle}>
                     {i18n.language === 'ta' ? v.name_ta : v.name_en}
                   </AppText>
-                  <Badge tone={v.status === 'active' ? 'success' : 'plain'} label={t(`admin.status_${v.status}`)} />
                 </View>
                 {v.venue_sports.map((s) => {
                   const timed = (s.price_rules ?? []).filter((r) => r.active).length;
@@ -136,7 +169,7 @@ function Form({ venue, sport }: { venue: AdminVenue; sport: AdminSport }) {
         />
       }
     >
-      <View style={[styles.hero]}>
+      <View style={styles.hero}>
         <View style={adminStyles.row}>
           <View style={styles.heroIcon}>
             <MaterialCommunityIcons name={SPORT_ICONS[sport.sport_code]} size={24} color={colors.white} />
@@ -261,10 +294,12 @@ function Form({ venue, sport }: { venue: AdminVenue; sport: AdminSport }) {
 
 const styles = StyleSheet.create({
   venue: { padding: 0, gap: 0, overflow: 'hidden' },
-  venueHead: { paddingHorizontal: 16, paddingVertical: 14, backgroundColor: colors.bg2 },
+  banner: { height: 110, justifyContent: 'flex-end' },
+  badge: { position: 'absolute', top: 10, right: 10 },
+  bannerTitle: { paddingHorizontal: 16, paddingBottom: 10 },
   sportRow: { paddingHorizontal: 16, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.line },
   icon: { width: 40, height: 40, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary50 },
-  hero: { padding: 18, gap: 12, borderRadius: radius.xl, backgroundColor: colors.primary },
+  hero: { padding: 18, gap: 12, borderRadius: radius.xl, backgroundColor: colors.primary, overflow: 'hidden' },
   heroIcon: { width: 48, height: 48, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.2)' },
   heroEdit: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 40, borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.2)' },
   sectionHead: { marginTop: 8 },
