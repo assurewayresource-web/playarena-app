@@ -8,7 +8,7 @@ import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { TextField } from '@/components/TextField';
 import { useAdminWrites, useAreas, useVenues, type AdminVenue } from '@/features/admin/api';
-import { AdminPage, adminStyles, Label, Loading, showFailure } from '@/features/admin/ui';
+import { AdminPage, adminStyles, Label, Loading, Stepper, showFailure } from '@/features/admin/ui';
 import { KNOWN_AMENITIES } from '@/features/venues/catalog';
 import { formatHour } from '@/lib/format';
 import { colors } from '@/theme/tokens';
@@ -110,16 +110,7 @@ function VenueForm({ existing }: { existing?: AdminVenue }) {
   };
 
   const hours = (label: string, value: number, set: (n: number) => void, min: number, max: number) => (
-    <View style={[adminStyles.flex, { gap: 8 }]}>
-      <Label>{label}</Label>
-      <View style={[adminStyles.card, adminStyles.row]}>
-        <Chip role="button" label="−" onPress={() => set(Math.max(min, value - 1))} />
-        <AppText variant="bodyLg" weight="semibold" align="center" numberOfLines={1} adjustsFontSizeToFit style={adminStyles.flex}>
-          {formatHour(value)}
-        </AppText>
-        <Chip role="button" label="+" onPress={() => set(Math.min(max, value + 1))} />
-      </View>
-    </View>
+    <Stepper label={label} value={formatHour(value)} onMinus={value > min ? () => set(value - 1) : undefined} onPlus={value < max ? () => set(value + 1) : undefined} />
   );
 
   return (
