@@ -74,6 +74,8 @@ type BookingsState = {
   patch: (uid: string, id: string, patch: Pick<Booking, 'rating' | 'ratePrompted'>) => void;
   /** A cancellation the server made; money comes from the server, not the §6 tiers. */
   markCancelledByServer: (uid: string, id: string, refund: number, charge: number, cancelledAt: number, reason: CancelReason) => void;
+  /** Bookings the database has for this account but this phone does not (new phone, reinstall, another device). */
+  addFromServer: (uid: string, list: Booking[]) => void;
   /** Account deletion. */
   removeUser: (uid: string) => void;
   /** Dev builds only: an upcoming and a played sample booking so every list has something to show. */
@@ -139,6 +141,14 @@ export const useBookings = create<BookingsState>()(
         set((s) => ({
           byUid: { ...s.byUid, [uid]: (s.byUid[uid] ?? []).map((b) => (b.id === id ? { ...b, ...patch } : b)) },
         })),
+      addFromServer: (uid, list) =>
+        set((s) => {
+          const mine = s.byUid[uid] ?? [];
+          const have = new Set(mine.map((b) => b.id));
+          const fresh = list.filter((b) => !have.has(b.id));
+          if (!fresh.length) return s;
+          return { byUid: { ...s.byUid, [uid]: [...mine, ...fresh].sort((a, b) => b.createdAt - a.createdAt) } };
+        }),
       removeUser: (uid) =>
         set((s) => {
           const { [uid]: _gone, ...byUid } = s.byUid;

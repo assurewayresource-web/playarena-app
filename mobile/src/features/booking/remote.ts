@@ -1,7 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 
+import { expectedRefundDate } from '@/features/booking/cancellation';
 import { db, isSynced, limit } from '@/lib/supabase';
-import { useBookings, type NewBooking } from '@/stores/bookings';
+import { useBookings, type Booking, type NewBooking } from '@/stores/bookings';
 import { useSession } from '@/stores/session';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -88,15 +89,71 @@ export async function cancelOnServer(id: string): Promise<boolean> {
   return !error;
 }
 
-/** Bookings the server cancelled (by the venue, or from another phone) that this phone still shows as confirmed. */
+type MineRow = {
+  code: string;
+  venue_id: string;
+  sport_code: Booking['sport'];
+  court_no: number;
+  slot_date: string;
+  start_hour: number;
+  hours: number;
+  players: number;
+  equipment: Booking['equipment'] | null;
+  total: number;
+  discount: number;
+  paid: number;
+  coupon: string | null;
+  method: Booking['method'];
+  status: 'confirmed' | 'cancelled';
+  refund_amount: number | null;
+  refund_charge: number | null;
+  cancelled_at: string | null;
+  cancelled_by: 'player' | 'venue' | null;
+  created_at: string;
+};
+
+/**
+ * This account's bookings from the database: adds the ones this phone does not have yet (new phone, reinstall),
+ * and marks as cancelled the ones the venue or another phone cancelled.
+ */
 export async function syncServerBookings(uid: string): Promise<void> {
   if (!isSynced(uid)) return;
-  const { data, error } = await db().from('bookings').select('code, status, refund_amount, refund_charge, cancelled_at, cancelled_by').eq('status', 'cancelled').abortSignal(limit());
+  // Admins can read every booking, so ask for this account's own explicitly.
+  const { data, error } = await db().from('bookings').select('*').eq('user_id', uid).order('created_at', { ascending: false }).limit(500).abortSignal(limit());
   if (error) return console.warn('Bookings not synced:', error.message);
+  const rows = data as MineRow[];
   const store = useBookings.getState();
-  const mine = store.byUid[uid] ?? [];
-  for (const r of data as { code: string; refund_amount: number | null; refund_charge: number | null; cancelled_at: string; cancelled_by: 'player' | 'venue' | null }[]) {
-    if (mine.some((b) => b.id === r.code && b.status === 'confirmed'))
+  store.addFromServer(
+    uid,
+    rows.map((r): Booking => {
+      const at = r.cancelled_at ? new Date(r.cancelled_at).getTime() : 0;
+      return {
+        id: r.code,
+        venueId: r.venue_id,
+        sport: r.sport_code,
+        court: r.court_no - 1,
+        date: r.slot_date,
+        startHour: r.start_hour,
+        hours: r.hours,
+        players: r.players,
+        equipment: r.equipment ?? [],
+        total: r.total,
+        discount: r.discount,
+        paid: r.paid,
+        coupon: r.coupon,
+        method: r.method,
+        createdAt: new Date(r.created_at).getTime(),
+        status: r.status,
+        refund:
+          r.status === 'cancelled'
+            ? { id: `RFD-${r.code.slice(3)}`, amount: r.refund_amount ?? 0, charge: r.refund_charge ?? 0, cancelledAt: at, expectedBy: expectedRefundDate(r.method, new Date(at)).getTime(), reason: r.cancelled_by === 'venue' ? 'venue' : 'plans' }
+            : undefined,
+      };
+    }),
+  );
+  const mine = useBookings.getState().byUid[uid] ?? [];
+  for (const r of rows) {
+    if (r.status === 'cancelled' && r.cancelled_at && mine.some((b) => b.id === r.code && b.status === 'confirmed'))
       store.markCancelledByServer(uid, r.code, r.refund_amount ?? 0, r.refund_charge ?? 0, new Date(r.cancelled_at).getTime(), r.cancelled_by === 'venue' ? 'venue' : 'plans');
   }
 }
