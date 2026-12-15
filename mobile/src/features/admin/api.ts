@@ -328,6 +328,12 @@ export function useAdminWrites() {
       await update('venues', id, { status });
       await done();
     },
+    /** 'ok' with the photo links to clean up, or why not: 'has_bookings' (hide it instead), 'missing'. */
+    async deleteVenue(id: string) {
+      const r = await rows<{ ok?: boolean; error?: 'has_bookings' | 'missing'; photos?: string[] }>(db().rpc('admin_delete_venue', { p_id: id }).abortSignal(limit()));
+      if (r.ok) await done();
+      return r;
+    },
     async setCourtStatus(id: number, status: Court['status']) {
       await update('courts', id, { status });
       await done();

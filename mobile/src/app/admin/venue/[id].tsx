@@ -1,13 +1,14 @@
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { SPORT_ICONS } from '@/components/SportChip';
 import { UNIT, useAdminWrites, useVenues } from '@/features/admin/api';
+import { deletePhoto } from '@/features/admin/media';
 import { PhotoStrip } from '@/features/admin/PhotoStrip';
 import { AdminPage, adminStyles, Badge, Loading, showFailure } from '@/features/admin/ui';
 import { formatRupees } from '@/features/booking/pricing';
@@ -18,7 +19,7 @@ export default function SportsAndCourts() {
   const { t, i18n } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const venues = useVenues();
-  const { setCourtStatus, setVenueStatus } = useAdminWrites();
+  const { setCourtStatus, setVenueStatus, deleteVenue } = useAdminWrites();
   const venue = venues.data?.find((v) => v.id === id);
   const failed = showFailure(t('admin.saveFailed'));
   const track = { false: colors.line2, true: colors.primary };
@@ -107,6 +108,25 @@ export default function SportsAndCourts() {
               </View>
             );
           })}
+          <Button
+            variant="outline"
+            label={t('admin.deleteVenue')}
+            onPress={() =>
+              Alert.alert(t('admin.deleteVenueTitle'), t('admin.deleteVenueBody'), [
+                { text: t('common.close'), style: 'cancel' },
+                {
+                  text: t('admin.delete'),
+                  style: 'destructive',
+                  onPress: () =>
+                    void deleteVenue(venue.id).then(async (r) => {
+                      if (r.error === 'has_bookings') return Alert.alert(t('admin.deleteVenueBlocked'));
+                      for (const url of r.photos ?? []) await deletePhoto(url).catch(() => undefined);
+                      router.back();
+                    }, failed),
+                },
+              ])
+            }
+          />
         </>
       )}
     </AdminPage>
