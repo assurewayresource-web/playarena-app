@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
 import { TopBar } from '@/components/TopBar';
 import { colors, gutter, radius } from '@/theme/tokens';
 
@@ -47,12 +46,20 @@ export function Stepper({ label, value, onMinus, onPlus }: { label: string; valu
   return (
     <View style={[adminStyles.flex, { gap: 8 }]}>
       <Label>{label}</Label>
-      <View style={[adminStyles.card, adminStyles.row]}>
-        <Chip role="button" label="−" onPress={onMinus} />
-        <AppText variant="bodyLg" weight="semibold" align="center" numberOfLines={1} adjustsFontSizeToFit style={adminStyles.flex}>
+      <View style={[adminStyles.card, styles.stepper]}>
+        <Pressable onPress={onMinus} disabled={!onMinus} accessibilityRole="button" accessibilityLabel="−" hitSlop={6} style={[styles.stepBtn, !onMinus && styles.stepOff]}>
+          <AppText variant="bodyLg" weight="bold">
+            −
+          </AppText>
+        </Pressable>
+        <AppText variant="bodyLg" weight="semibold" align="center" numberOfLines={1} style={styles.stepValue}>
           {value}
         </AppText>
-        <Chip role="button" label="+" onPress={onPlus} />
+        <Pressable onPress={onPlus} disabled={!onPlus} accessibilityRole="button" accessibilityLabel="+" hitSlop={6} style={[styles.stepBtn, !onPlus && styles.stepOff]}>
+          <AppText variant="bodyLg" weight="bold">
+            +
+          </AppText>
+        </Pressable>
       </View>
     </View>
   );
@@ -125,6 +132,10 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg3 },
   content: { padding: gutter, paddingBottom: 32, gap: 14 },
   footer: { paddingHorizontal: gutter, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.white },
+  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, gap: 4 },
+  stepBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.line2, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  stepOff: { opacity: 0.4 },
+  stepValue: { flex: 1 },
   segments: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: radius.lg, backgroundColor: colors.bg2 },
   segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
   segmentOn: { backgroundColor: colors.white },
