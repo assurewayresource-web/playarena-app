@@ -10,10 +10,11 @@ import { TopBar } from '@/components/TopBar';
 import { colors, gutter, radius } from '@/theme/tokens';
 
 /** Back bar, scrolling body and an optional pinned button, as on screens 39–44. */
-export function AdminPage({ title, subtitle, footer, children }: { title: string; subtitle?: string; footer?: ReactNode; children: ReactNode }) {
+/** `root` = a main tab of the admin area: no back button, so it never leads back to the customer side. */
+export function AdminPage({ title, subtitle, footer, children, root }: { title: string; subtitle?: string; footer?: ReactNode; children: ReactNode; root?: boolean }) {
   return (
     <SafeAreaView edges={['top', 'bottom']} style={styles.safe}>
-      <TopBar title={title} />
+      <TopBar title={title} noBack={root} />
       {subtitle ? (
         <AppText variant="body" color={colors.muted} align="center">
           {subtitle}

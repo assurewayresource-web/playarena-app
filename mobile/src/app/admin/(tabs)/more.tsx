@@ -8,7 +8,7 @@ import { AdminPage } from '@/features/admin/ui';
 export default function More() {
   const { t } = useTranslation();
   return (
-    <AdminPage title={t('admin.more')}>
+    <AdminPage root title={t('admin.more')}>
       <ListCard>
         <ListRow icon="message-circle" label={t('admin.support')} onPress={() => router.push('/admin/support')} />
         <ListRow icon="file-text" label={t('admin.reports')} onPress={() => router.push('/admin/reports')} />

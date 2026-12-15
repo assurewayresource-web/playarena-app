@@ -94,7 +94,7 @@ export default function Account() {
           <ListRow icon="credit-card" label={t('payments.title')} onPress={() => router.push('/account/payments')} />
           <ListRow icon="bell" label={t('inbox.title')} onPress={() => router.push('/account/alerts')} />
           <ListRow icon="settings" label={t('settings.title')} onPress={() => router.push('/account/settings')} />
-          {isAdmin ? <ListRow icon="shield" label={t('admin.switch')} onPress={() => router.push('/admin/overview')} /> : null}
+          {isAdmin ? <ListRow icon="shield" label={t('admin.switch')} onPress={() => router.replace('/admin/overview')} /> : null}
         </ListCard>
 
         <AppText variant="caption" color={colors.muted2} align="center" style={styles.version}>

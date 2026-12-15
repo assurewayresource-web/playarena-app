@@ -6,8 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
-import { TextField } from '@/components/TextField';
-import { UNIT, useAdminWrites, useFindBooking, useHasPin } from '@/features/admin/api';
+import { UNIT, useAdminWrites, useFindBooking } from '@/features/admin/api';
 import { AdminPage, adminStyles, Label, Loading } from '@/features/admin/ui';
 import { formatRupees } from '@/features/booking/pricing';
 import { shortDate } from '@/features/booking/useHold';
@@ -16,27 +15,22 @@ import { colors } from '@/theme/tokens';
 
 const REFUNDS = [100, 90, 50, 0];
 
-/** Cancel one booking as the venue: choose the refund, confirm with the admin PIN. */
+/** Cancel one booking as the venue: choose the refund. */
 export default function CancelBooking() {
   const { t, i18n } = useTranslation();
   const ta = i18n.language === 'ta';
   const { code } = useLocalSearchParams<{ code: string }>();
   const found = useFindBooking(code ?? '');
-  const hasPin = useHasPin();
-  const { cancelBooking, setPin } = useAdminWrites();
+  const { cancelBooking } = useAdminWrites();
   const [pct, setPct] = useState(100);
-  const [pin, setPinText] = useState('');
   const [busy, setBusy] = useState(false);
   const b = found.data?.find((x) => x.code === code);
-  const needsNewPin = hasPin.data === false;
 
   const confirm = async () => {
     if (!b) return;
     setBusy(true);
     try {
-      if (needsNewPin && (await setPin(pin, null)) !== 'ok') return Alert.alert(t('admin.pinProblem_format'));
-      const r = await cancelBooking(b.code, pct, pin);
-      if (r.error) return Alert.alert(t(`admin.pinProblem_${r.error}`));
+      await cancelBooking(b.code, pct);
       Alert.alert(t('admin.cancelledOk'));
       router.back();
     } catch (e) {
@@ -50,7 +44,7 @@ export default function CancelBooking() {
     <AdminPage
       title={t('admin.cancelBooking')}
       subtitle={code}
-      footer={<Button label={t('admin.cancelConfirm')} onPress={() => void confirm()} disabled={!b || b.status !== 'confirmed' || !/^\d{4,6}$/.test(pin)} loading={busy} />}
+      footer={<Button label={t('admin.cancelConfirm')} onPress={() => Alert.alert(t('admin.cancelBooking'), t('admin.refundOf', { amount: formatRupees(Math.round(((b?.paid ?? 0) * pct) / 100)) }), [{ text: t('common.close'), style: 'cancel' }, { text: t('admin.cancelConfirm'), style: 'destructive', onPress: () => void confirm() }])} disabled={!b || b.status !== 'confirmed'} loading={busy} />}
     >
       {!b ? (
         <Loading error={found.error} retry={() => void found.refetch()} />
@@ -77,7 +71,6 @@ export default function CancelBooking() {
           <AppText variant="bodyLg" weight="bold">
             {t('admin.refundOf', { amount: formatRupees(Math.round((b.paid * pct) / 100)) })}
           </AppText>
-          <TextField label={needsNewPin ? t('admin.createPin') : t('admin.confirmPin')} value={pin} onChangeText={(v) => setPinText(v.replace(/\D/g, ''))} keyboardType="number-pad" secureTextEntry maxLength={6} hint={needsNewPin ? t('admin.createPinHint') : undefined} />
         </>
       )}
     </AdminPage>

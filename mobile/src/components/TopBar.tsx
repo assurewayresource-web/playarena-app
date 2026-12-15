@@ -10,15 +10,17 @@ import { IconButton } from './IconButton';
 
 type Props = {
   title: string;
+  /** Hide the back button on a screen that is the start of its own area. */
+  noBack?: boolean;
   action?: { icon: ComponentProps<typeof Feather>['name']; label: string; onPress: () => void };
 };
 
 /** Back button, centred title and an optional action (screens 31, 33–37). */
-export function TopBar({ title, action }: Props) {
+export function TopBar({ title, action, noBack }: Props) {
   const { t } = useTranslation();
   return (
     <View style={styles.bar}>
-      <IconButton icon="chevron-left" accessibilityLabel={t('common.back')} onPress={() => router.back()} />
+      {noBack ? <View style={styles.spacer} /> : <IconButton icon="chevron-left" accessibilityLabel={t('common.back')} onPress={() => router.back()} />}
       <AppText variant="heading" weight="bold" align="center" numberOfLines={1} style={styles.title} accessibilityRole="header">
         {title}
       </AppText>

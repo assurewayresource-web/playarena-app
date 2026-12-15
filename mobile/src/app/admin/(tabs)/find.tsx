@@ -40,7 +40,7 @@ export default function FindBooking() {
       : t('admin.bookingsFor', { date: dateText });
 
   return (
-    <AdminPage title={t('admin.findBooking')}>
+    <AdminPage root title={t('admin.findBooking')}>
       <SearchField value={text} onChangeText={setText} placeholder={t('admin.searchHint')} clearLabel={t('common.close')} autoCapitalize="characters" autoCorrect={false} />
 
       {!byVenue && (found.isFetching || found.error) ? <Loading error={found.error} retry={() => void found.refetch()} /> : null}

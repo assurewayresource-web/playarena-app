@@ -8,7 +8,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { TextField } from '@/components/TextField';
-import { UNIT, previewBlock, useAdminWrites, useHasPin, useVenues, type BlockInput, type BlockReason, type SportCode } from '@/features/admin/api';
+import { UNIT, previewBlock, useAdminWrites, useVenues, type BlockInput, type BlockReason, type SportCode } from '@/features/admin/api';
 import { DateField } from '@/features/admin/DateField';
 import { AdminPage, adminStyles, Label, Loading, Stepper, showFailure } from '@/features/admin/ui';
 import { dateKey } from '@/features/venues/availability';
@@ -18,14 +18,13 @@ import { colors, radius } from '@/theme/tokens';
 
 const REASONS: BlockReason[] = ['holiday', 'maintenance', 'rain', 'power', 'event', 'coaching'];
 
-/** Screen 48 — Block slots. Cancelling players' bookings needs the admin PIN. */
+/** Screen 48 — Block slots. Bookings under the block are cancelled and refunded in full. */
 export default function BlockSlots() {
   const { venueId } = useLocalSearchParams<{ venueId: string }>();
   const { t, i18n } = useTranslation();
   const ta = i18n.language === 'ta';
   const venues = useVenues();
-  const hasPin = useHasPin();
-  const { blockSlots, setPin } = useAdminWrites();
+  const { blockSlots } = useAdminWrites();
   const venue = venues.data?.find((v) => v.id === venueId);
   const today = dateKey(new Date());
 
@@ -37,7 +36,6 @@ export default function BlockSlots() {
   const [endHour, setEndHour] = useState(11);
   const [reason, setReason] = useState<BlockReason>('maintenance');
   const [note, setNote] = useState('');
-  const [pin, setPinText] = useState('');
   const [busy, setBusy] = useState(false);
 
   const input: BlockInput = {
@@ -64,18 +62,12 @@ export default function BlockSlots() {
     );
 
   const n = affected?.bookings ?? 0;
-  const needsNewPin = hasPin.data === false;
-  const ready = affected !== null && (n === 0 || /^\d{4,6}$/.test(pin));
+  const ready = affected !== null;
 
   const confirm = async () => {
     setBusy(true);
     try {
-      if (n > 0 && needsNewPin) {
-        const made = await setPin(pin, null);
-        if (made !== 'ok') return Alert.alert(t('admin.pinProblem_format'));
-      }
-      const r = await blockSlots(input, pin);
-      if (r.error) return Alert.alert(t(`admin.pinProblem_${r.error}`));
+      const r = await blockSlots(input);
       Alert.alert(t('admin.blocked'), r.bookings ? t('admin.blockedRefunded', { count: r.bookings, amount: formatRupees(r.amount ?? 0) }) : t('admin.blockedNone'), [{ text: t('downloads.ok'), onPress: () => router.back() }]);
     } catch (e) {
       showFailure(t('admin.saveFailed'))(e);
@@ -154,9 +146,6 @@ export default function BlockSlots() {
       ) : (
         <Loading error={null} retry={() => undefined} />
       )}
-      {n > 0 ? (
-        <TextField label={needsNewPin ? t('admin.createPin') : t('admin.confirmPin')} value={pin} onChangeText={(v) => setPinText(v.replace(/\D/g, ''))} keyboardType="number-pad" secureTextEntry maxLength={6} hint={needsNewPin ? t('admin.createPinHint') : undefined} />
-      ) : null}
     </AdminPage>
   );
 }

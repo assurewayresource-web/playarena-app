@@ -286,8 +286,8 @@ export function useAdminWrites() {
       await update('venues', id, { amenities: v.amenities, map_url: v.mapUrl, ward_id: v.wardId, name_en: v.name, name_ta: v.nameTa || v.name, address_en: v.address, address_ta: v.address, lat: v.lat, lng: v.lng, opens_at: `${v.opens}:00`, closes_at: `${v.closes}:00` });
       await done();
     },
-    async cancelBooking(code: string, refundPct: number, pin: string) {
-      const r = await rows<{ error?: 'none' | 'wrong' | 'locked'; refund?: number }>(db().rpc('admin_cancel_booking', { p_code: code, p_refund_pct: refundPct, p_pin: pin }).abortSignal(limit()));
+    async cancelBooking(code: string, refundPct: number) {
+      const r = await rows<{ error?: 'none' | 'wrong' | 'locked'; refund?: number }>(db().rpc('admin_cancel_booking', { p_code: code, p_refund_pct: refundPct }).abortSignal(limit()));
       if (!r.error) await client.invalidateQueries({ queryKey: ['admin'] });
       return r;
     },
@@ -361,8 +361,8 @@ export function useAdminWrites() {
       await done();
     },
     /** 'ok' with what was refunded, or why not: 'none' (no PIN yet), 'wrong', 'locked'. */
-    async blockSlots(input: BlockInput, pin: string) {
-      const r = await rows<{ error?: 'none' | 'wrong' | 'locked'; bookings?: number; amount?: number }>(db().rpc('admin_block_slots', { p: input, pin }).abortSignal(limit()));
+    async blockSlots(input: BlockInput) {
+      const r = await rows<{ error?: 'none' | 'wrong' | 'locked'; bookings?: number; amount?: number }>(db().rpc('admin_block_slots', { p: input }).abortSignal(limit()));
       if (!r.error) await done();
       return r;
     },
