@@ -495,6 +495,18 @@ export const demoBackend: Backend = {
     put({ venues: get().venues.map((x) => (x.id === id ? { ...x, status } : x)) });
     audit(actor, 'update', 'venues', id);
   },
+  async deleteVenue(id) {
+    // Same rules as script 0017.
+    if (!get().venues.some((v) => v.id === id)) return { error: 'missing' };
+    if (get().bookings.some((b) => b.venue_id === id)) return { error: 'has_bookings' };
+    put({
+      venues: get().venues.filter((v) => v.id !== id),
+      blocks: get().blocks.filter((b) => b.venue_id !== id),
+      events: get().events.map((e) => (e.venue_id === id ? { ...e, venue_id: null } : e)),
+    });
+    audit(actor, 'delete', 'venues', id);
+    return { ok: true };
+  },
   async setVenuePhotos(id, urls) {
     put({ venues: get().venues.map((x) => (x.id === id ? { ...x, photo_urls: urls } : x)) });
   },

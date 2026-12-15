@@ -59,6 +59,9 @@ Bookings, Venues, Tournaments as photo cards with search; Slots & bookings per v
 typed venue (script 0015); Coupons without the Scheduled tab; Pricing picker with venue photos and search; Search adds
 Next week and the tournaments on the chosen days. Create profile step 1 has Back (signs out, number kept). One Sign in
 button (no Get started).
+Matched to `5ccfa49`: Delete venue on Sports & courts (script 0017; refused when the venue has bookings — hide it instead; its photos
+are removed from storage). The player's own bookings already load from the database on sign-in (`myBookings` asks for
+`user_id`, so an admin's My bookings shows only their own). Admin side menu has Sign out.
 Kept on the website although the app dropped it: the open/soon switch for areas (Locations & venues), since nothing else opens an area.
 Not copied: the app's banner layout for My bookings (the website already shows each booking with its venue photo).
 Before launch: remove the test admin number (session.ts ADMIN_TEST_PHONE, demo.ts) together with the app's.

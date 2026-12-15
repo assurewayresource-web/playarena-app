@@ -86,6 +86,8 @@ export interface Backend {
   addVenue(v: VenueInput, publish: boolean): Promise<string>;
   updateVenue(id: string, v: VenueInput): Promise<void>;
   setVenueStatus(id: string, status: VenueStatus): Promise<void>;
+  /** Script 0017: deletes a venue that was never booked (with its sports, courts and prices); 'has_bookings' means hide it instead. */
+  deleteVenue(id: string): Promise<{ ok?: boolean; error?: 'has_bookings' | 'missing' }>;
   setVenuePhotos(id: string, urls: string[]): Promise<void>;
   uploadPhoto(venueId: string, file: File): Promise<string>;
   saveSport(sport: SportInput, existingId: number | undefined, added: { name: string; price: number; perPlayer: boolean }[], removed: number[]): Promise<number>;

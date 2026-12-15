@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useT } from '@/i18n';
@@ -57,7 +57,9 @@ const isActive = (path: string, href: string) => (href === '/admin' ? path === '
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useT();
   const path = usePathname();
+  const router = useRouter();
   const user = useSession((s) => s.user);
+  const signOut = useSession((s) => s.signOut);
   const profile = useProfileStore((s) => (user ? s.profiles[user.uid] : undefined));
   const name = profile?.fullName || user?.displayName || user?.email || '';
   return (
@@ -99,6 +101,18 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <Icon name="swap" size={18} />
           {t('web.admin.switchToCustomer')}
         </Link>
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate?.();
+            signOut();
+            router.replace('/');
+          }}
+          className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-[14px] font-semibold text-error hover:bg-error-bg"
+        >
+          <Icon name="logout" size={18} />
+          {t('web.nav.signOut')}
+        </button>
         <div className="mt-2 flex items-center gap-2.5 px-2.5 py-2">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary50 text-[13px] font-bold text-primary">{initials(name || 'A')}</span>
           <span className="min-w-0">

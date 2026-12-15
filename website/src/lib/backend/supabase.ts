@@ -140,6 +140,13 @@ export const supabaseBackend: Backend = {
   },
   updateVenue: (id, v) => changed(db().from('venues').update(venueColumns(v)).eq('id', id).select().abortSignal(limit())),
   setVenueStatus: (id, status) => changed(db().from('venues').update({ status }).eq('id', id).select().abortSignal(limit())),
+  async deleteVenue(id) {
+    const r = await rows<{ ok?: boolean; error?: 'has_bookings' | 'missing'; photos?: string[] }>(db().rpc('admin_delete_venue', { p_id: id }).abortSignal(limit()));
+    // Same as the app: then remove its photos from storage (a leftover file is harmless, so that step can't fail the delete).
+    const paths = (r.photos ?? []).map((u) => u.indexOf(`/${BUCKET}/`) >= 0 && decodeURIComponent(u.slice(u.indexOf(`/${BUCKET}/`) + BUCKET.length + 2))).filter((p): p is string => !!p);
+    if (paths.length) await db().storage.from(BUCKET).remove(paths).catch(() => undefined);
+    return { ok: r.ok, error: r.error };
+  },
   setVenuePhotos: (id, urls) => changed(db().from('venues').update({ photo_urls: urls }).eq('id', id).select().abortSignal(limit())),
   async uploadPhoto(venueId, file) {
     if (file.size > 5 * 1024 * 1024) throw new Error('That photo is larger than 5 MB.');

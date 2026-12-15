@@ -126,12 +126,57 @@ export function CourtsPage() {
                 );
               })}
             </div>
+            <DeleteVenue venue={venue} />
             {sportForm && <SportDrawer venue={venue} current={sportForm === 'new' ? undefined : sportForm} onClose={() => setSportForm(null)} />}
             {courtFor && <CourtModal venue={venue} sport={courtFor} onClose={() => setCourtFor(null)} />}
           </>
         );
       }}
     </LoadState>
+  );
+}
+
+/** App: "Delete venue" (script 0017). Only a venue that was never booked can go; otherwise the admin is told to hide it. */
+function DeleteVenue({ venue }: { venue: VenueRow }) {
+  const { t } = useT();
+  const router = useRouter();
+  const act = useAction();
+  const [ask, setAsk] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  const close = () => {
+    setAsk(false);
+    setBlocked(false);
+    act.setError(null);
+  };
+  const remove = async () => {
+    const r = await act.run(() => backend.deleteVenue(venue.id));
+    if (r?.error === 'has_bookings') return setBlocked(true);
+    if (r) router.replace('/admin/venues');
+  };
+  return (
+    <>
+      <div className="mt-6 flex justify-end">
+        <Button variant="outline" className="border-error text-error" onClick={() => setAsk(true)}>
+          <Icon name="trash" size={16} /> {t('admin.deleteVenue')}
+        </Button>
+      </div>
+      {ask && (
+        <Modal title={t('admin.deleteVenueTitle')} onClose={close}>
+          <p className="text-[15px] text-muted">{t(blocked ? 'admin.deleteVenueBlocked' : 'admin.deleteVenueBody')}</p>
+          <ErrorNote text={act.error && `${t('admin.saveFailed')}: ${act.error}`} />
+          <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+            <Button variant="outline" className="sm:flex-1" onClick={close}>
+              {t(blocked ? 'common.close' : 'web.common.cancel')}
+            </Button>
+            {!blocked && (
+              <Button variant="danger" className="sm:flex-1" disabled={act.busy} onClick={() => void remove()}>
+                {t('admin.delete')}
+              </Button>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
   );
 }
 
