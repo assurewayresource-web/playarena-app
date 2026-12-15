@@ -1,5 +1,8 @@
 import type { ConfirmationResult, User } from '@react-native-firebase/auth';
 
+import { isTestBuild } from '@/lib/testBuild';
+
+import { ADMIN_TEST_PHONE } from './mockPhone';
 import { AuthError, type AuthErrorCode, type AuthService, type AuthUser } from './types';
 
 /*
@@ -58,6 +61,8 @@ export const firebaseAuthService: AuthService = {
   async sendCode(phoneE164) {
     const { getAuth, signInWithPhoneNumber } = fb();
     try {
+      // A Firebase "phone number for testing" needs no app check or SMS; skipping it avoids the browser reCAPTCHA page in test builds.
+      if (isTestBuild && phoneE164 === ADMIN_TEST_PHONE) getAuth().settings.appVerificationDisabledForTesting = true;
       pendingConfirmation = await signInWithPhoneNumber(getAuth(), phoneE164);
     } catch (e) {
       throw toAuthError(e);
