@@ -10,6 +10,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { loadBookedSlots } from '@/features/booking/remote';
+import { loadRules } from '@/features/rules/load';
+import { loadEvents } from '@/features/events/load';
+import { startForegroundRefresh } from '@/features/sync/refresh';
 import { loadCatalog } from '@/features/venues/load';
 import { startSessionListener } from '@/stores/session';
 import { colors } from '@/theme/tokens';
@@ -33,10 +37,11 @@ export default function RootLayout() {
   // Screens read venues synchronously, so they are fetched once before the first screen.
   const [catalogReady, setCatalogReady] = useState(false);
   useEffect(() => {
-    void loadCatalog().finally(() => setCatalogReady(true));
+    void Promise.all([loadCatalog(), loadBookedSlots(), loadRules(), loadEvents()]).finally(() => setCatalogReady(true));
   }, []);
 
   useEffect(() => startSessionListener(), []);
+  useEffect(() => startForegroundRefresh(), []);
 
   const ready = (fontsLoaded || !!fontError) && catalogReady;
   useEffect(() => {

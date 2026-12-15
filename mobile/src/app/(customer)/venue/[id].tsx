@@ -89,7 +89,7 @@ export default function VenueDetails() {
           >
             {photos.map((src, i) => (
               <Image
-                key={src}
+                key={typeof src === 'number' ? src : src.uri}
                 source={src}
                 style={{ width, height: PHOTO_HEIGHT }}
                 contentFit="cover"

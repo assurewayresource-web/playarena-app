@@ -18,7 +18,8 @@ export type Refund = {
 };
 
 export const CANCEL_REASONS = ['plans', 'weather', 'health', 'mistake', 'other'] as const;
-export type CancelReason = (typeof CANCEL_REASONS)[number];
+/** 'venue' is set by the server when the venue blocks the slot (§5.3 step 5). */
+export type CancelReason = (typeof CANCEL_REASONS)[number] | 'venue';
 
 export type Booking = {
   /** "PA-24817" */
@@ -66,10 +67,13 @@ type BookingsState = {
   /** Accounts that already received the demo booking. */
   seeded: Record<string, boolean>;
   seededPast: Record<string, boolean>;
-  add: (uid: string, booking: NewBooking) => Booking;
+  /** `id` is given when the database issued the code. */
+  add: (uid: string, booking: NewBooking & { id?: string }) => Booking;
   cancel: (uid: string, id: string, tier: Exclude<CancelTier, 'closed'>, reason: CancelReason) => void;
   /** Changes the fields the app may set on an existing booking. */
   patch: (uid: string, id: string, patch: Pick<Booking, 'rating' | 'ratePrompted'>) => void;
+  /** A cancellation the server made; money comes from the server, not the §6 tiers. */
+  markCancelledByServer: (uid: string, id: string, refund: number, charge: number, cancelledAt: number, reason: CancelReason) => void;
   /** Account deletion. */
   removeUser: (uid: string) => void;
   /** Dev builds only: an upcoming and a played sample booking so every list has something to show. */
@@ -93,8 +97,8 @@ export const useBookings = create<BookingsState>()(
       seededPast: {},
       add: (uid, data) => {
         const seq = get().nextSeq;
-        const booking: Booking = { ...data, id: `PA-${seq}`, createdAt: Date.now(), status: 'confirmed' };
-        set((s) => ({ nextSeq: seq + 1, byUid: { ...s.byUid, [uid]: [booking, ...(s.byUid[uid] ?? [])] } }));
+        const booking: Booking = { ...data, id: data.id ?? `PA-${seq}`, createdAt: Date.now(), status: 'confirmed' };
+        set((s) => ({ nextSeq: data.id ? seq : seq + 1, byUid: { ...s.byUid, [uid]: [booking, ...(s.byUid[uid] ?? [])] } }));
         return booking;
       },
       cancel: (uid, id, tier, reason) =>
@@ -118,6 +122,17 @@ export const useBookings = create<BookingsState>()(
                 },
               };
             }),
+          },
+        })),
+      markCancelledByServer: (uid, id, refund, charge, cancelledAt, reason) =>
+        set((s) => ({
+          byUid: {
+            ...s.byUid,
+            [uid]: (s.byUid[uid] ?? []).map((b) =>
+              b.id === id && b.status === 'confirmed'
+                ? { ...b, status: 'cancelled', refund: { id: `RFD-${randomCode(6)}`, amount: refund, charge, cancelledAt, expectedBy: expectedRefundDate(b.method, new Date(cancelledAt)).getTime(), reason } }
+                : b,
+            ),
           },
         })),
       patch: (uid, id, patch) =>

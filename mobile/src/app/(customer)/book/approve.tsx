@@ -1,7 +1,7 @@
 import Feather from '@expo/vector-icons/Feather';
 import { Redirect, router, useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
@@ -10,6 +10,7 @@ import { isTestBuild } from '@/lib/testBuild';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
+import { saveBooking } from '@/features/booking/remote';
 import { formatRupees } from '@/features/booking/pricing';
 import { useCheckout } from '@/features/booking/useCheckout';
 import { useHoldExpiry, useHoldSeconds } from '@/features/booking/useHold';
@@ -48,10 +49,10 @@ export default function ApprovePayment() {
 
   useEffect(() => {
     if (!isTestBuild || !focused || !uid) return;
-    const id = setTimeout(() => {
+    const id = setTimeout(async () => {
       const hold = useBooking.getState().hold;
       if (!checkout || !hold || hold.expiresAt <= Date.now()) return;
-      const booking = useBookings.getState().add(uid, {
+      const draft = {
         venueId: hold.venueId,
         sport: hold.sport,
         court: hold.court,
@@ -65,7 +66,15 @@ export default function ApprovePayment() {
         paid: checkout.payable,
         coupon: checkout.coupon?.code ?? null,
         method: checkout.method,
-      });
+      };
+      const saved = await saveBooking(uid, draft);
+      if (saved && 'problem' in saved) {
+        Alert.alert(t(`approve.problem_${saved.problem}`));
+        router.dismissAll();
+        useBooking.getState().release();
+        return;
+      }
+      const booking = useBookings.getState().add(uid, { ...draft, id: saved?.code });
       // Leave the whole checkout behind, so Back from the confirmation goes to the tabs.
       router.dismissAll();
       router.push({ pathname: '/book/success', params: { id: booking.id } });

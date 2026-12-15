@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import { restoreProfile } from '@/features/profile/sync';
+import { refreshAdmin } from '@/stores/admin';
 import { auth, type AuthUser } from '@/lib/auth';
 
 type SessionState = {
@@ -34,5 +35,6 @@ export function startSessionListener() {
     };
     if (user) void restoreProfile(user.uid).finally(publish);
     else publish();
+    void refreshAdmin(user?.uid);
   });
 }

@@ -1,4 +1,5 @@
 import type { SportCode } from '@/features/profile/types';
+import { isBlockedOnServer, isTakenOnServer } from '@/features/booking/remote';
 import { isBookedByPlayer } from '@/stores/bookings';
 import { venueHours, type Venue, type VenueSport } from './catalog';
 
@@ -8,10 +9,6 @@ import { venueHours, type Venue, type VenueSport } from './catalog';
  * TODO(backend): replace with get_availability / get_venue_availability (§7 RLS summary).
  */
 
-/** §6: book up to 14 days ahead (today + 13). */
-export const ADVANCE_DAYS = 14;
-/** §6: max hours per player per day; multi-hour bookings are consecutive slots on one court. */
-export const MAX_HOURS_PER_DAY = 3;
 
 export type SlotState = 'free' | 'booked' | 'past';
 export type DayPart = 'morning' | 'afternoon' | 'evening';
@@ -52,7 +49,9 @@ const isPast = (date: Date, hour: number, now: Date) =>
 /** State of one court-hour. `court` is 0-based. */
 export function slotState(venue: Venue, code: SportCode, court: number, date: Date, hour: number, now: Date): SlotState {
   if (isPast(date, hour, now)) return 'past';
-  if (isBookedByPlayer(venue.id, code, court, dateKey(date), hour)) return 'booked';
+  const info = venue.sports.find((s) => s.code === code)?.courts?.[court];
+  if (info && (!info.open || !info.days.includes(date.getDay() || 7))) return 'booked';
+  if (isBookedByPlayer(venue.id, code, court, dateKey(date), hour) || isTakenOnServer(venue.id, code, court, dateKey(date), hour) || isBlockedOnServer(venue.id, code, court, dateKey(date), hour)) return 'booked';
   const booked = hash(`${venue.id}|${code}|${court}|${dateKey(date)}|${hour}`) % 100 < 38;
   return booked ? 'booked' : 'free';
 }

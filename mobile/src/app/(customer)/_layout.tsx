@@ -1,6 +1,9 @@
 import { Redirect, Stack } from 'expo-router';
 import { useEffect } from 'react';
 
+import { syncServerBookings } from '@/features/booking/remote';
+import { loadNotices } from '@/features/notifications/notices';
+import { syncTickets } from '@/features/support/remote';
 import { useBookings } from '@/stores/bookings';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
@@ -17,6 +20,13 @@ export default function CustomerLayout() {
     const seed = () => useBookings.getState().seedDemo(uid);
     if (useBookings.persist.hasHydrated()) seed();
     else return useBookings.persist.onFinishHydration(seed);
+  }, [uid]);
+  // Picks up refunds the venue made (a blocked slot) while the app was closed.
+  useEffect(() => {
+    if (!uid) return;
+    const run = () => void Promise.all([syncServerBookings(uid), syncTickets(uid), loadNotices(uid)]);
+    if (useBookings.persist.hasHydrated()) run();
+    else return useBookings.persist.onFinishHydration(run);
   }, [uid]);
   if (!user || !hasProfile) return <Redirect href="/welcome" />;
   const sheet = { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } as const;

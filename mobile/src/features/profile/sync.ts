@@ -1,26 +1,9 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-
-import { auth } from '@/lib/auth';
+import { db, isSynced, limit } from '@/lib/supabase';
 import { useProfileStore } from '@/stores/profile';
 
 import { fromRow, toRow, type ProfileRow } from './row';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const key = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-// Requests carry the signed-in person's Firebase token, which row level security checks.
-let client: SupabaseClient | undefined;
-const profiles = () => (client ??= createClient(url!, key!, { accessToken: () => auth.getIdToken() })).from('profiles');
-
-/** Test sign-ins have no Firebase account, so their profiles stay on the phone. */
-const isSynced = (uid: string) => !!url && !!key && !uid.startsWith('mock');
-
-const TIMEOUT_MS = 6000;
-const limit = () => {
-  const abort = new AbortController();
-  setTimeout(() => abort.abort(), TIMEOUT_MS);
-  return abort.signal;
-};
+const profiles = () => db().from('profiles');
 
 async function push(uid: string) {
   const p = useProfileStore.getState().profiles[uid];
@@ -74,6 +57,9 @@ export async function restoreProfile(uid: string): Promise<void> {
 /** Account deletion. Throws if the server copy could not be removed. */
 export async function deleteRemoteProfile(uid: string): Promise<void> {
   if (!isSynced(uid)) return;
+  // Strips the name and number from this person's bookings and frees their upcoming slots.
+  const forgot = await db().rpc('forget_me').abortSignal(limit());
+  if (forgot.error && forgot.error.code !== 'PGRST202') throw new Error(forgot.error.message);
   const { error } = await profiles().delete().eq('id', uid).abortSignal(limit());
   if (error) throw new Error(error.message);
 }

@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { longDate } from '@/features/booking/view';
-import { ADVANCE_DAYS, dayFrom } from '@/features/venues/availability';
+import { RULES } from '@/features/rules/rules';
+import { dayFrom } from '@/features/venues/availability';
 import { colors, gutter, radius } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
@@ -19,16 +20,16 @@ type Props = {
 
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
-/** A week grid of the bookable days (today and the next ADVANCE_DAYS - 1). */
+/** A week grid of the bookable days (today and the next RULES.advanceDays - 1). */
 export function CalendarSheet({ visible, now, selected, onSelect, onClose }: Props) {
   const { t, i18n } = useTranslation();
   const { bottom } = useSafeAreaInsets();
   const ta = i18n.language === 'ta';
-  const last = dayFrom(now, ADVANCE_DAYS - 1);
+  const last = dayFrom(now, RULES.advanceDays - 1);
   // Blank cells put today under its weekday.
   const cells = [
     ...Array.from({ length: now.getDay() }, () => null),
-    ...Array.from({ length: ADVANCE_DAYS }, (_, offset) => offset),
+    ...Array.from({ length: RULES.advanceDays }, (_, offset) => offset),
   ];
 
   return (

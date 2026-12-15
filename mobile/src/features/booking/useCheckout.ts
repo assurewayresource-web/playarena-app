@@ -1,7 +1,8 @@
 import { useBooking } from '@/stores/booking';
 import { isDemo, useBookings } from '@/stores/bookings';
 import { useSession } from '@/stores/session';
-import { getVenue, getVenueSport } from '@/features/venues/catalog';
+import { bookingHourPrices, getVenue, getVenueSport } from '@/features/venues/catalog';
+import { getWard } from '@/features/location/catalog';
 import { appliedCoupon, discountFor, type CouponContext } from './coupons';
 import { quote } from './pricing';
 import { parseDateKey } from './useHold';
@@ -21,9 +22,18 @@ export function useCheckout() {
   if (!hold || !venue || !sport) return null;
 
   const items = sport.equipment.filter((e) => rented[e.id]).map((e) => ({ id: e.id, unitPrice: e.price, qty: e.perPlayer ? players : 1 }));
-  const q = quote(sport.price, hold.hours, items);
+  const q = quote(bookingHourPrices(sport, hold.date, hold.startHour, hold.hours), hold.hours, items);
   const date = parseDateKey(hold.date);
-  const ctx: CouponContext = { weekday: date.getDay(), startHour: hold.startHour, hours: hold.hours, previousBookings, quote: q };
+  const ctx: CouponContext = {
+    weekday: date.getDay(),
+    startHour: hold.startHour,
+    hours: hold.hours,
+    previousBookings,
+    quote: q,
+    sport: hold.sport,
+    locationId: getWard(venue.wardId)?.locationId,
+    date: hold.date,
+  };
   const coupon = appliedCoupon(choice, ctx);
   const discount = coupon ? discountFor(coupon, q) : 0;
   return { hold, venue, sport, players, method, date, quote: q, ctx, coupon, discount, payable: q.total - discount, items };

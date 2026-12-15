@@ -11,8 +11,8 @@ import { Button } from '@/components/Button';
 import { SPORT_ICONS } from '@/components/SportChip';
 import { GST_PERCENT, formatRupees, quote } from '@/features/booking/pricing';
 import { parseDateKey, shortDate, useHoldExpiry, useHoldSeconds } from '@/features/booking/useHold';
-import { MAX_HOURS_PER_DAY } from '@/features/venues/availability';
-import { getVenue, getVenueSport } from '@/features/venues/catalog';
+import { RULES } from '@/features/rules/rules';
+import { bookingHourPrices, getVenue, getVenueSport } from '@/features/venues/catalog';
 import { slotRange } from '@/lib/format';
 import { useBooking } from '@/stores/booking';
 import { useBookings } from '@/stores/bookings';
@@ -50,15 +50,16 @@ export default function ReviewBooking() {
   const lines = sport.equipment
     .filter((e) => rented[e.id])
     .map((e) => ({ unitPrice: e.price, qty: e.perPlayer ? players : 1 }));
-  const q = quote(sport.price, hold.hours, lines);
+  const prices = bookingHourPrices(sport, hold.date, hold.startHour, hold.hours);
+  const q = quote(prices, hold.hours, lines);
 
   // §6: at most 3 hours per player per day, counting bookings already made.
   const proceed = () => {
     const booked = (uid ? (useBookings.getState().byUid[uid] ?? []) : [])
       .filter((b) => b.status === 'confirmed' && b.date === hold.date)
       .reduce((sum, b) => sum + b.hours, 0);
-    if (booked + hold.hours > MAX_HOURS_PER_DAY) {
-      Alert.alert(t('book.maxHoursTitle', { count: MAX_HOURS_PER_DAY }), t('book.dayLimitBody', { count: booked }));
+    if (booked + hold.hours > RULES.maxHoursPerDay) {
+      Alert.alert(t('book.maxHoursTitle', { count: RULES.maxHoursPerDay }), t('book.dayLimitBody', { count: booked }));
       return;
     }
     router.push('/book/pay');
@@ -172,7 +173,7 @@ export default function ReviewBooking() {
             {t('book.priceDetails')}
           </AppText>
           <PriceRow
-            label={t('book.courtLine', { unit: t(`book.unitTitle_${sport.code}`), price: sport.price, count: hold.hours })}
+            label={t('book.courtLine', { unit: t(`book.unitTitle_${sport.code}`), price: Math.round(q.court / 100 / hold.hours), count: hold.hours })}
             value={formatRupees(q.court)}
           />
           {q.equipment > 0 ? <PriceRow label={t('book.equipmentLine')} value={formatRupees(q.equipment)} /> : null}

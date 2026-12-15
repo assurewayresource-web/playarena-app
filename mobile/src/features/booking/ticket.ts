@@ -5,7 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { Alert, Linking } from 'react-native';
 
 import Downloads from '../../../modules/downloads';
-import { getVenueSport, type Venue } from '@/features/venues/catalog';
+import { bookingHourPrices, getVenueSport, type Venue } from '@/features/venues/catalog';
 import { formatE164 } from '@/lib/format';
 import type { Booking } from '@/stores/bookings';
 import { slotStart } from './cancellation';
@@ -121,7 +121,7 @@ export async function downloadReceipt(b: Booking, customerName: string, t: TFunc
       const item = sport?.equipment.find((e) => e.id === l.id);
       return item ? [{ label: `${ta ? item.nameTa : item.nameEn} × ${l.qty}`, unitPrice: item.price, qty: l.qty }] : [];
     });
-    const court = sport ? quote(sport.price, b.hours).court : 0;
+    const court = sport ? quote(bookingHourPrices(sport, b.date, b.startHour, b.hours), b.hours).court : 0;
     const split = taxSplit(b.total);
     const lines: [string, string][] = [
       [`${d.title} (${b.hours} × ${formatRupees(court / b.hours)})`, rupees2(court)],
@@ -173,6 +173,7 @@ export function addToCalendar(b: Booking, t: TFunction, ta: boolean) {
 }
 
 export function openDirections(venue: Venue) {
+  if (venue.mapUrl) return void Linking.openURL(venue.mapUrl);
   const destination = venue.listed
     ? encodeURIComponent(`${venue.nameEn}, ${venue.addressEn}`)
     : `${venue.lat},${venue.lng}`;

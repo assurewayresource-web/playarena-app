@@ -78,7 +78,7 @@ export default function Help() {
             <AppText variant="body" weight="bold" color={colors.muted} accessibilityRole="header">
               {t('help.tickets')}
             </AppText>
-            {tickets.slice(0, 3).map((ticket) => (
+            {tickets.slice(0, 5).map((ticket) => (
               <View key={ticket.code} style={[styles.card, styles.ticket]}>
                 <View style={styles.flex}>
                   <AppText variant="bodyLg" weight="bold">
@@ -87,10 +87,15 @@ export default function Help() {
                   <AppText variant="body" color={colors.muted} numberOfLines={2}>
                     {ticket.message}
                   </AppText>
+                  {ticket.reply ? (
+                    <AppText variant="body" weight="semibold" color={colors.ink} style={styles.reply}>
+                      {t('help.replyFrom')} {ticket.reply}
+                    </AppText>
+                  ) : null}
                 </View>
                 <View style={styles.pill}>
-                  <AppText variant="caption" weight="semibold" color={colors.warning}>
-                    {t('help.notSent')}
+                  <AppText variant="caption" weight="semibold" color={ticket.status ? colors.primary : colors.warning}>
+                    {ticket.status ? t(`help.status_${ticket.status}`) : t('help.notSent')}
                   </AppText>
                 </View>
               </View>
@@ -114,6 +119,7 @@ function Action({ icon, label, onPress }: { icon: ComponentProps<typeof Feather>
 }
 
 const styles = StyleSheet.create({
+  reply: { marginTop: 6 },
   safe: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   content: { padding: gutter, gap: 14 },

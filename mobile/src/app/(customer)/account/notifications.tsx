@@ -23,6 +23,8 @@ const LOOK: Record<FeedKind, { icon: ComponentProps<typeof Feather>['name']; fg:
   refundCredited: { icon: 'rotate-cw', fg: colors.success, bg: colors.successBg },
   rate: { icon: 'star', fg: colors.ink, bg: colors.bg2 },
   offer: { icon: 'percent', fg: colors.primary, bg: colors.primary50 },
+  venueCancelled: { icon: 'alert-circle', fg: colors.error, bg: colors.errorBg },
+  ticketReply: { icon: 'message-circle', fg: colors.primary, bg: colors.primary50 },
 };
 
 const clock = (d: Date) => `${((d.getHours() + 11) % 12) + 1}:${String(d.getMinutes()).padStart(2, '0')} ${d.getHours() < 12 ? 'AM' : 'PM'}`;
@@ -53,14 +55,16 @@ export default function NotificationList() {
 
   const open = (item: FeedItem) => {
     if (uid) markRead(uid, [item.id]);
+    if (item.kind === 'ticketReply') return router.push('/account/help');
     const id = item.bookingId;
     if (!id) return router.push('/explore');
     if (item.kind === 'rate') return router.push({ pathname: '/booking/[id]/rate', params: { id } });
-    if (item.kind === 'refundStarted' || item.kind === 'refundCredited') return router.push({ pathname: '/booking/[id]/refund', params: { id } });
+    if (item.kind === 'refundStarted' || item.kind === 'refundCredited' || item.kind === 'venueCancelled') return router.push({ pathname: '/booking/[id]/refund', params: { id } });
     router.push({ pathname: '/booking/[id]', params: { id } });
   };
 
   const text = (item: FeedItem) => {
+    if (item.kind === 'ticketReply') return t('inbox.ticketReplyBody', { code: item.ticketCode });
     const b = bookings.find((x) => x.id === item.bookingId);
     if (!b) return t('inbox.offerBody');
     const d = describeBooking(b, t, ta);

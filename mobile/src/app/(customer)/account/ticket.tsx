@@ -7,7 +7,10 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
 import { Sheet } from '@/components/Sheet';
-import { TICKET_TOPICS, useInbox, type TicketTopic } from '@/stores/inbox';
+import { sendTicket } from '@/features/support/remote';
+import { isSynced } from '@/lib/supabase';
+import { TICKET_TOPICS, type TicketTopic } from '@/stores/inbox';
+import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
 import { colors, radius } from '@/theme/tokens';
 
@@ -15,12 +18,14 @@ import { colors, radius } from '@/theme/tokens';
 export default function RaiseTicket() {
   const { t } = useTranslation();
   const uid = useSession((s) => s.user?.uid);
-  const addTicket = useInbox((s) => s.addTicket);
+  const name = useProfileStore((s) => (uid ? s.profiles[uid]?.fullName : undefined)) ?? '';
+  const [busy, setBusy] = useState(false);
   const [topic, setTopic] = useState<TicketTopic>('booking');
   const [message, setMessage] = useState('');
   const submit = () => {
-    if (uid) addTicket(uid, topic, message.trim());
-    router.back();
+    if (!uid) return;
+    setBusy(true);
+    void sendTicket(uid, name, topic, message.trim()).finally(() => router.back());
   };
 
   return (
@@ -40,10 +45,12 @@ export default function RaiseTicket() {
         maxLength={1000}
         style={styles.input}
       />
-      <AppText variant="body" color={colors.muted} style={styles.note}>
-        {t('help.localNote')}
-      </AppText>
-      <Button label={t('help.save')} onPress={submit} disabled={message.trim().length < 5} />
+      {uid && isSynced(uid) ? null : (
+        <AppText variant="body" color={colors.muted} style={styles.note}>
+          {t('help.localNote')}
+        </AppText>
+      )}
+      <Button label={t('help.save')} onPress={submit} disabled={message.trim().length < 5} loading={busy} />
     </Sheet>
   );
 }

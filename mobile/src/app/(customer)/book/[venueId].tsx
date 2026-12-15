@@ -10,16 +10,16 @@ import { Button } from '@/components/Button';
 import { formatRupees, quote } from '@/features/booking/pricing';
 import { shortDate, useHoldSeconds } from '@/features/booking/useHold';
 import {
-  ADVANCE_DAYS,
-  MAX_HOURS_PER_DAY,
   dateKey,
   dayFrom,
   dayPart,
   slotState,
   type DayPart,
 } from '@/features/venues/availability';
-import { getVenue, getVenueSport, venueHours, type Venue, type VenueSport } from '@/features/venues/catalog';
+import { bookingHourPrices, getVenue, getVenueSport, slotPrice, venueHours, type Venue, type VenueSport } from '@/features/venues/catalog';
 import { ageOn, slotRange } from '@/lib/format';
+import { RULES } from '@/features/rules/rules';
+import { loadBookedSlots } from '@/features/booking/remote';
 import { useNow } from '@/lib/useNow';
 import { useBooking } from '@/stores/booking';
 import { useProfileStore } from '@/stores/profile';
@@ -60,6 +60,9 @@ function SlotPicker({
   const { width } = useWindowDimensions();
   // Re-check "past" slots every 30 s so an hour that starts while the screen is open stops being bookable.
   const now = useNow(30_000);
+  // Fresh picture of what others have booked; the state change redraws the grid.
+  const [, setSlotsLoadedAt] = useState(0);
+  useEffect(() => void loadBookedSlots().then(() => setSlotsLoadedAt(Date.now())), []);
   const user = useSession((s) => s.user);
   const profile = useProfileStore((s) => (user ? s.profiles[user.uid] : undefined));
   const hold = useBooking((s) => s.hold);
@@ -67,7 +70,7 @@ function SlotPicker({
   const release = useBooking((s) => s.release);
   const holdSeconds = useHoldSeconds();
 
-  const [day, setDay] = useState(() => clampInt(params.day, 0, ADVANCE_DAYS - 1) ?? 0);
+  const [day, setDay] = useState(() => clampInt(params.day, 0, RULES.advanceDays - 1) ?? 0);
   const [court, setCourt] = useState(() => {
     const fromParam = clampInt(params.court, 0, sport.units - 1);
     if (fromParam !== null) return fromParam;
@@ -114,7 +117,7 @@ function SlotPicker({
     sel && Array.from({ length: sel.hours }, (_, i) => sel.start + i).every((h) => slotState(venue, sport.code, court, date, h, now) === 'free')
       ? sel
       : null;
-  const total = selection ? quote(sport.price, selection.hours).total : 0;
+  const total = selection ? quote(bookingHourPrices(sport, dateKey(date), selection.start, selection.hours), selection.hours).total : 0;
   // Expiry itself is handled on Review (it alerts and comes back here); an expired hold just hides the timer.
   const showHold = hold && hold.venueId === venue.id && hold.sport === sport.code && holdSeconds ? holdSeconds : null;
 
@@ -129,8 +132,8 @@ function SlotPicker({
         return { start: h, hours: 1 };
       }
       if (h === s.start - 1 || h === end + 1) {
-        if (s.hours >= MAX_HOURS_PER_DAY) {
-          Alert.alert(t('book.maxHoursTitle', { count: MAX_HOURS_PER_DAY }), t('book.maxHoursBody', { count: MAX_HOURS_PER_DAY }));
+        if (s.hours >= RULES.maxHoursPerDay) {
+          Alert.alert(t('book.maxHoursTitle', { count: RULES.maxHoursPerDay }), t('book.maxHoursBody', { count: RULES.maxHoursPerDay }));
           return s;
         }
         return { start: Math.min(s.start, h), hours: s.hours + 1 };
@@ -166,7 +169,7 @@ function SlotPicker({
           {t('book.date')}
         </AppText>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.dates}>
-          {Array.from({ length: ADVANCE_DAYS }, (_, i) => {
+          {Array.from({ length: RULES.advanceDays }, (_, i) => {
             const d = dayFrom(now, i);
             const on = i === day;
             return (
@@ -267,7 +270,7 @@ function SlotPicker({
                             ? t('book.booked')
                             : selected
                               ? t('book.selected')
-                              : `₹${sport.price}`
+                              : `₹${slotPrice(sport, date.getDay() || 7, h)}`
                       }
                       onPress={() => toggle(h)}
                     />

@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Redirect, router } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,6 +10,7 @@ import { ListCard, ListRow } from '@/components/ListRow';
 import { TopBar } from '@/components/TopBar';
 import { bookingStatus } from '@/features/booking/view';
 import { formatE164, initials } from '@/lib/format';
+import { refreshAdmin, useAdmin } from '@/stores/admin';
 import { useBookings, type Booking } from '@/stores/bookings';
 import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
@@ -22,6 +24,11 @@ export default function Account() {
   const user = useSession((s) => s.user);
   const profile = useProfileStore((s) => (user ? s.profiles[user.uid] : undefined));
   const bookings = useBookings((s) => (user ? s.byUid[user.uid] : undefined)) ?? NONE;
+  const isAdmin = useAdmin((s) => s.isAdmin === true);
+  // Picks up a change made on the server (someone just made this account an admin) without signing out.
+  useEffect(() => {
+    void refreshAdmin(user?.uid);
+  }, [user?.uid]);
   if (!user || !profile) return <Redirect href="/welcome" />;
 
   const now = new Date();
@@ -87,6 +94,7 @@ export default function Account() {
           <ListRow icon="credit-card" label={t('payments.title')} onPress={() => router.push('/account/payments')} />
           <ListRow icon="bell" label={t('inbox.title')} onPress={() => router.push('/account/alerts')} />
           <ListRow icon="settings" label={t('settings.title')} onPress={() => router.push('/account/settings')} />
+          {isAdmin ? <ListRow icon="shield" label={t('admin.switch')} onPress={() => router.push('/admin/overview')} /> : null}
         </ListCard>
 
         <AppText variant="caption" color={colors.muted2} align="center" style={styles.version}>

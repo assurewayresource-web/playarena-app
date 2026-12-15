@@ -5,7 +5,7 @@ import { GST_PERCENT, type Quote } from './pricing.ts';
  * TODO(backend): replace with the `coupons` table; `create-order` re-validates and prices the coupon (§5.2 step 5).
  */
 export type Coupon = {
-  code: 'PLAY10' | 'EARLY15' | 'DUO40' | 'WEEKEND20';
+  code: string;
   /** Percent of court charges incl. GST, or a flat amount in paise. */
   percent?: number;
   flat?: number;
@@ -18,6 +18,12 @@ export type Coupon = {
   minCourt?: number;
   /** Usable only while the player has fewer bookings than this. */
   firstBookings?: number;
+  /** Sport codes and location ids it is limited to; undefined = all. */
+  sports?: string[];
+  locationIds?: string[];
+  /** "YYYY-MM-DD", both ends included. Sample coupons have none. */
+  validFrom?: string;
+  validUntil?: string;
 };
 
 export const COUPONS: Coupon[] = [
@@ -35,6 +41,11 @@ export type CouponContext = {
   /** Bookings the player has already made. */
   previousBookings: number;
   quote: Quote;
+  /** For coupons limited to a sport or area. */
+  sport?: string;
+  locationId?: string;
+  /** "YYYY-MM-DD" of the slot. */
+  date?: string;
 };
 
 export function findCoupon(code: string): Coupon | undefined {
@@ -42,6 +53,9 @@ export function findCoupon(code: string): Coupon | undefined {
 }
 
 export function isEligible(c: Coupon, ctx: CouponContext): boolean {
+  if (c.sports && ctx.sport && !c.sports.includes(ctx.sport)) return false;
+  if (c.locationIds && ctx.locationId && !c.locationIds.includes(ctx.locationId)) return false;
+  if (ctx.date && ((c.validFrom && ctx.date < c.validFrom) || (c.validUntil && ctx.date > c.validUntil))) return false;
   const weekend = ctx.weekday === 0 || ctx.weekday === 6;
   if (c.days === 'weekdays' && weekend) return false;
   if (c.days === 'weekends' && !weekend) return false;

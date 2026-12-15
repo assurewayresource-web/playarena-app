@@ -5,7 +5,7 @@
 import type { Booking } from '@/stores/bookings';
 import { slotStart } from '../booking/cancellation.ts';
 
-export type FeedKind = 'confirmed' | 'reminder' | 'refundStarted' | 'refundCredited' | 'rate' | 'offer';
+export type FeedKind = 'confirmed' | 'reminder' | 'refundStarted' | 'refundCredited' | 'rate' | 'offer' | 'venueCancelled' | 'ticketReply';
 export type FeedCategory = 'bookings' | 'payments' | 'offers';
 
 export type FeedItem = {
@@ -15,11 +15,14 @@ export type FeedItem = {
   /** ms since epoch. */
   at: number;
   bookingId?: string;
+  ticketCode?: string;
 };
 
 export type AlertSettings = { reminders: boolean; refunds: boolean; offers: boolean };
 
-export function buildFeed(bookings: Booking[], now: Date, alerts: AlertSettings): FeedItem[] {
+export type FeedNotice = { id: number; kind: 'booking_cancelled' | 'ticket_reply'; bookingCode: string | null; ticketCode: string | null; at: number };
+
+export function buildFeed(bookings: Booking[], now: Date, alerts: AlertSettings, notices: FeedNotice[] = []): FeedItem[] {
   const items: FeedItem[] = [];
   const t = now.getTime();
   const push = (kind: FeedKind, category: FeedCategory, at: number, b: Booking) => {
@@ -40,6 +43,12 @@ export function buildFeed(bookings: Booking[], now: Date, alerts: AlertSettings)
     // A reminder for a game booked after the reminder time would be noise.
     if (alerts.reminders && b.createdAt <= start - 3_600_000 && t < end) push('reminder', 'bookings', start - 3_600_000, b);
     if (!b.rating) push('rate', 'bookings', end, b);
+  }
+
+  // Things the venue's team did: always shown, whatever the reminder settings.
+  for (const n of notices) {
+    if (n.kind === 'booking_cancelled' && n.bookingCode) items.push({ id: `venue:${n.bookingCode}`, kind: 'venueCancelled', category: 'bookings', at: n.at, bookingId: n.bookingCode });
+    if (n.kind === 'ticket_reply' && n.ticketCode) items.push({ id: `ticket:${n.id}`, kind: 'ticketReply', category: 'bookings', at: n.at, ticketCode: n.ticketCode });
   }
 
   // The offer is dated by the first booking so it doesn't jump to the top every time the list is built.

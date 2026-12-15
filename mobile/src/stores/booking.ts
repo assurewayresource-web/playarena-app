@@ -3,8 +3,7 @@ import { create } from 'zustand';
 import type { PayMethod } from '@/features/booking/cancellation';
 import type { SportCode } from '@/features/profile/types';
 
-/** §6: a slot is held for 10 minutes during checkout. */
-export const HOLD_MINUTES = 10;
+import { RULES } from '@/features/rules/rules';
 
 export type Hold = {
   venueId: string;
@@ -57,7 +56,7 @@ export const useBooking = create<BookingState>()((set, get) => ({
     // The same slots again keep their original expiry, so Back + Continue can't extend a hold forever.
     const unchanged = same && prev.startHour === hold.startHour && prev.hours === hold.hours && prev.expiresAt > Date.now();
     set({
-      hold: { ...hold, expiresAt: unchanged ? prev.expiresAt : Date.now() + HOLD_MINUTES * 60_000 },
+      hold: { ...hold, expiresAt: unchanged ? prev.expiresAt : Date.now() + RULES.holdMinutes * 60_000 },
       players: same ? get().players : players,
       equipment: same ? get().equipment : {},
       coupon: same ? get().coupon : undefined,

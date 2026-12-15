@@ -1,6 +1,7 @@
 import { isTestBuild } from '@/lib/testBuild';
 import { getWard } from '@/features/location/catalog';
 import type { SportCode } from '@/features/profile/types';
+import { hourlyPrices, priceAt, type PriceRule } from '@/features/booking/priceRules';
 
 /**
  * SAMPLE DATA for Ward 89, from the seed table in the overview (§15) and screens 12–20.
@@ -35,7 +36,13 @@ export type VenueSport = {
   aboutTa: string;
   included: IncludedItem[];
   equipment: EquipmentItem[];
+  /** By court index, from the database: under maintenance or hidden, and the weekdays it runs (1 = Monday). */
+  courts?: { open: boolean; days: number[] }[];
+  /** Time-based prices from the database (₹ per hour); `price` is the base. */
+  priceRules?: PriceRule[];
 };
+
+export type ImageSource = number | { uri: string };
 
 export type Venue = {
   id: string;
@@ -52,16 +59,18 @@ export type Venue = {
   ratingSource?: string;
   /** A real business taken from public listings. Its prices, units, hours and slots here are sample data. */
   listed?: boolean;
+  /** A Google Maps link an admin pasted; Directions opens it instead of searching. */
+  mapUrl?: string;
   indoor: boolean;
   /** Opening and closing hour (24 h). Slots run opens … closes-1 (§6). */
   opens: number;
   closes: number;
   amenities: Amenity[];
-  /** Bundled images: require() returns an asset number. */
-  cover: number;
-  photos: Partial<Record<SportCode, number>>;
+  /** A bundled image (require() gives a number) or one an admin uploaded (a web address). */
+  cover: ImageSource;
+  photos: Partial<Record<SportCode, ImageSource>>;
   /** Extra gallery photos after the sport photo and cover. */
-  gallery: number[];
+  gallery: ImageSource[];
   sports: VenueSport[];
 };
 
@@ -356,6 +365,14 @@ export const VENUES: Venue[] = [
   },
 ];
 
+/** ₹ for each hour of a booking, with the sport's price rules applied. */
+export function bookingHourPrices(sport: VenueSport, dateKey: string, startHour: number, hours: number): number[] {
+  return hourlyPrices(sport.price, sport.priceRules, dateKey, startHour, hours);
+}
+
+/** ₹ for one slot. `weekday` 1 = Monday … 7 = Sunday. */
+export const slotPrice = (sport: VenueSport, weekday: number, hour: number): number => priceAt(sport.price, sport.priceRules, weekday, hour);
+
 export function getVenue(id: string | undefined): Venue | undefined {
   return VENUES.find((v) => v.id === id);
 }
@@ -371,8 +388,13 @@ export function venuesInArea(locationId: string | null | undefined): Venue[] {
 }
 
 /** Sport photo first, then the cover and any extras, without repeats. */
-export function venueGallery(venue: Venue, code: SportCode): number[] {
-  return [...new Set([venue.photos[code], venue.cover, ...venue.gallery].filter((p): p is number => p !== undefined))];
+export function venueGallery(venue: Venue, code: SportCode): ImageSource[] {
+  const all = [venue.photos[code], venue.cover, ...venue.gallery].filter((p): p is ImageSource => p !== undefined);
+  const seen = new Set<number | string>();
+  return all.filter((p) => {
+    const key = typeof p === 'number' ? p : p.uri;
+    return !seen.has(key) && !!seen.add(key);
+  });
 }
 
 /** Every start hour the venue runs, e.g. 9 … 21 (§6: 13 slots a day). */

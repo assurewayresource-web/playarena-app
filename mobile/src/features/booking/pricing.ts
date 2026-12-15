@@ -17,11 +17,12 @@ export type Quote = {
 const rupees = (paise: number) => Math.round(paise / 100);
 
 /**
- * `pricePerHour` and equipment prices are whole rupees excl. GST.
+ * `pricePerHour` (one price, or one per hour) and equipment prices are whole rupees excl. GST.
  * GST is rounded to the nearest rupee so the shown lines always add up to the shown total (§6.1 rounding).
  */
-export function quote(pricePerHour: number, hours: number, equipment: QuoteLine[] = []): Quote {
-  const court = pricePerHour * hours * 100;
+export function quote(pricePerHour: number | number[], hours: number, equipment: QuoteLine[] = []): Quote {
+  // A list gives each hour its own price (price rules, screen 45).
+  const court = (Array.isArray(pricePerHour) ? pricePerHour.reduce((a, b) => a + b, 0) : pricePerHour * hours) * 100;
   const equip = equipment.reduce((sum, l) => sum + l.unitPrice * l.qty * 100, 0);
   const gst = rupees(((court + equip) * GST_PERCENT) / 100) * 100;
   return { court, equipment: equip, gst, total: court + equip + gst };

@@ -3,7 +3,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -14,10 +14,12 @@ import { SPORT_ICONS } from '@/components/SportChip';
 import { slotStart } from '@/features/booking/cancellation';
 import { bookingStatus, daysUntil, describeBooking, inDaysLabel } from '@/features/booking/view';
 import { EVENTS } from '@/features/events/catalog';
+import { useLiveEvents } from '@/features/events/load';
+import { refreshLive } from '@/features/sync/refresh';
 import { useFeed } from '@/features/notifications/useFeed';
 import { CITY, getLocation } from '@/features/location/catalog';
 import { SPORT_CODES, type SportCode } from '@/features/profile/types';
-import { VENUES, venuesInArea } from '@/features/venues/catalog';
+import { VENUES, venuesInArea, type ImageSource } from '@/features/venues/catalog';
 import { initials } from '@/lib/format';
 import { useBookings } from '@/stores/bookings';
 import { useProfileStore } from '@/stores/profile';
@@ -33,12 +35,22 @@ const SPORT_PHOTOS: Record<SportCode, number> = {
 const VENUE_GAP = 12;
 
 /** Screens 12–13 — Home. */
+type HomeEvent = { id: string; title: string; body: string; date: string; venueName: string; image: ImageSource };
+const SAMPLE_COVER: ImageSource = require('../../../../assets/images/sports/badminton-hall.jpg');
+
 export default function Home() {
   const { t, i18n } = useTranslation();
   const ta = i18n.language === 'ta';
   const user = useSession((s) => s.user);
   const profile = useProfileStore((s) => (user ? s.profiles[user.uid] : undefined));
   const bookings = useBookings((s) => (user ? s.byUid[user.uid] : undefined));
+  const liveEvents = useLiveEvents((s) => s.events);
+  // Pull down to fetch what admins changed; the venue list is read in place, so redraw afterwards.
+  const [refreshing, setRefreshing] = useState(false);
+  const pull = () => {
+    setRefreshing(true);
+    void refreshLive(true).finally(() => setRefreshing(false));
+  };
   const { unread } = useFeed(new Date());
   const { width } = useWindowDimensions();
   const [now, setNow] = useState(() => new Date());
@@ -66,12 +78,37 @@ export default function Home() {
     code,
     venues: venues.filter((v) => v.sports.some((s) => s.code === code)).length,
   }));
-  // The events are made up and carry no on-screen label (owner request), so never show them in a release build.
-  const events = isTestBuild ? EVENTS.filter((e) => e.locationId === profile.locationId).sort((a, b) => a.inDays - b.inDays) : [];
-  const eventDate = (inDays: number) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + inDays);
-    return d.toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'long' });
-  };
+  // Events admins posted. Only when there are none do test builds show the made-up samples (no on-screen label, owner request).
+  const posted = liveEvents.filter((e) => e.locationId === profile.locationId);
+  const eventDate = (date: Date) => date.toLocaleDateString(ta ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'long' });
+  const events: HomeEvent[] = posted.length
+    ? posted.map((e) => {
+        const venue = VENUES.find((v) => v.id === e.venueId);
+        const [y, m, d] = e.startsOn.split('-').map(Number);
+        return {
+          id: e.id,
+          title: ta ? e.titleTa : e.titleEn,
+          body: (ta ? e.descriptionTa : e.descriptionEn) ?? t('home.eventBody'),
+          date: eventDate(new Date(y, m - 1, d)),
+          venueName: venue ? (ta ? venue.nameTa : venue.nameEn) : '',
+          image: e.imageUrl ? { uri: e.imageUrl } : ((e.sport && venue?.photos[e.sport]) || venue?.cover || SAMPLE_COVER),
+        };
+      })
+    : isTestBuild
+      ? EVENTS.filter((e) => e.locationId === profile.locationId)
+          .sort((a, b) => a.inDays - b.inDays)
+          .map((e) => {
+            const venue = VENUES.find((v) => v.id === e.venueId);
+            return {
+              id: e.id,
+              title: ta ? e.titleTa : e.titleEn,
+              body: t('home.eventBody'),
+              date: eventDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + e.inDays)),
+              venueName: venue ? (ta ? venue.nameTa : venue.nameEn) : '',
+              image: venue?.photos[e.sport] ?? venue?.cover ?? e.image,
+            };
+          })
+      : [];
 
   const hour = now.getHours();
   const greeting = hour < 12 ? 'home.morning' : hour < 17 ? 'home.afternoon' : 'home.evening';
@@ -128,7 +165,11 @@ export default function Home() {
         </Pressable>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.primary} colors={[colors.primary]} />}
+      >
         <AppText variant="sheetTitle" accessibilityRole="header">
           {t(greeting, { name: firstName })}
         </AppText>
@@ -276,17 +317,15 @@ export default function Home() {
               contentContainerStyle={styles.venueList}
             >
               {events.map((e) => {
-                const date = eventDate(e.inDays);
-                const venue = VENUES.find((v) => v.id === e.venueId);
                 return (
                   <Pressable
                     key={e.id}
-                    onPress={() => Alert.alert(ta ? e.titleTa : e.titleEn, t('home.eventBody'))}
+                    onPress={() => Alert.alert(e.title, e.body)}
                     accessibilityRole="button"
                     style={styles.event}
                   >
                     <View style={styles.eventPhoto}>
-                      <Image source={venue?.photos[e.sport] ?? venue?.cover ?? e.image} style={StyleSheet.absoluteFill} contentFit="cover" />
+                      <Image source={e.image} style={StyleSheet.absoluteFill} contentFit="cover" />
                       {/* Darkens the bottom so the white text stays readable, as on the venue cards. */}
                       <View style={StyleSheet.absoluteFill} pointerEvents="none">
                         <Svg width="100%" height="100%">
@@ -300,15 +339,15 @@ export default function Home() {
                         </Svg>
                       </View>
                       <AppText variant="heading" weight="bold" color={colors.white} numberOfLines={2} style={styles.eventTitle}>
-                        {ta ? e.titleTa : e.titleEn}
+                        {e.title}
                       </AppText>
                     </View>
                     <View style={styles.eventBody}>
                       <AppText variant="body" weight="semibold" color={colors.ink}>
-                        {date}
+                        {e.date}
                       </AppText>
                       <AppText variant="body" color={colors.muted} numberOfLines={1}>
-                        {venue ? (ta ? venue.nameTa : venue.nameEn) : ''}
+                        {e.venueName}
                       </AppText>
                     </View>
                   </Pressable>

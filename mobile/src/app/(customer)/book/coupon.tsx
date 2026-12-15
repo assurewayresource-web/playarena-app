@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { AppText } from '@/components/AppText';
@@ -12,7 +13,7 @@ import { colors, radius } from '@/theme/tokens';
 
 /** Screen 22 — Apply coupon. */
 export default function ApplyCoupon() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const checkout = useCheckout();
   const setCoupon = useBooking((s) => s.setCoupon);
   const [code, setCode] = useState('');
@@ -101,10 +102,10 @@ export default function ApplyCoupon() {
               )}
             </View>
             <AppText variant="bodyLg" weight="bold">
-              {t(`coupon.${c.code}_title`)}
+              {couponText(c, t, i18n).title}
             </AppText>
             <AppText variant="body" color={colors.muted}>
-              {t(`coupon.${c.code}_hint`)}
+              {couponText(c, t, i18n).hint}
             </AppText>
           </View>
         );
@@ -125,10 +126,10 @@ export default function ApplyCoupon() {
             </View>
           </View>
           <AppText variant="bodyLg" weight="bold">
-            {t(`coupon.${c.code}_title`)}
+            {couponText(c, t, i18n).title}
           </AppText>
           <AppText variant="body" color={colors.muted}>
-            {t(`coupon.${c.code}_hint`)}
+            {couponText(c, t, i18n).hint}
           </AppText>
         </View>
       ))}
@@ -158,3 +159,15 @@ const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   code: { paddingHorizontal: 14, paddingVertical: 4, borderRadius: radius.sm, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.line2 },
 });
+
+/** Written copy for the built-in sample coupons; coupons an admin creates get a line made from their numbers. */
+function couponText(c: Coupon, t: TFunction, i18n: { exists: (key: string) => boolean; language: string }) {
+  if (i18n.exists(`coupon.${c.code}_title`))
+    return { title: t(`coupon.${c.code}_title` as 'coupon.PLAY10_title'), hint: t(`coupon.${c.code}_hint` as 'coupon.PLAY10_hint') };
+  const title = c.flat ? t('coupon.generic_flat', { amount: Math.round(c.flat / 100) }) : t('coupon.generic_percent', { pct: c.percent });
+  const extra = [
+    c.maxDiscount ? t('coupon.generic_max', { amount: Math.round(c.maxDiscount / 100) }) : '',
+    c.validUntil ? t('coupon.generic_until', { date: new Date(`${c.validUntil}T00:00:00`).toLocaleDateString(i18n.language === 'ta' ? 'ta-IN' : 'en-IN', { day: 'numeric', month: 'short' }) }) : '',
+  ].filter(Boolean);
+  return { title, hint: extra.join(' · ') || t('coupon.generic_all') };
+}

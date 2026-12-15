@@ -11,6 +11,7 @@ import { Sheet } from '@/components/Sheet';
 import { SPORT_ICONS } from '@/components/SportChip';
 import { CHARGE_PERCENT, cancelTier, refundFor, slotStart } from '@/features/booking/cancellation';
 import { formatRupees } from '@/features/booking/pricing';
+import { cancelOnServer, isServerBooking } from '@/features/booking/remote';
 import { describeBooking } from '@/features/booking/view';
 import { useNow } from '@/lib/useNow';
 import { CANCEL_REASONS, useBookings, type CancelReason } from '@/stores/bookings';
@@ -40,10 +41,11 @@ export default function CancelBooking() {
     .filter(Boolean)
     .join(' ');
 
-  const confirm = () => {
+  const confirm = async () => {
     // Re-checked at the tap: the sheet may have been open across a tier boundary.
     const at = cancelTier(start, new Date());
     if (at === 'closed') return Alert.alert(t('details.cancel'), t('details.cancelClosed'));
+    if (isServerBooking(booking.id) && !(await cancelOnServer(booking.id))) return Alert.alert(t('details.cancel'), t('cancel.failed'));
     cancel(uid, booking.id, at, reason);
     router.replace({ pathname: '/booking/[id]/cancelled', params: { id: booking.id } });
   };

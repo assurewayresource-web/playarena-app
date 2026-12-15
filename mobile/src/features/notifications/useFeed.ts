@@ -3,6 +3,7 @@ import { useInbox } from '@/stores/inbox';
 import { useSession } from '@/stores/session';
 import { useSettings } from '@/stores/settings';
 import { buildFeed } from './feed';
+import { useNotices } from './notices';
 
 const NONE: Booking[] = [];
 const NO_IDS: string[] = [];
@@ -13,6 +14,7 @@ export function useFeed(now: Date) {
   const bookings = useBookings((s) => (uid ? s.byUid[uid] : undefined)) ?? NONE;
   const read = useInbox((s) => (uid ? s.read[uid] : undefined)) ?? NO_IDS;
   const alerts = useSettings((s) => s.alerts);
-  const items = buildFeed(bookings, now, alerts);
+  const notices = useNotices((s) => s.notices);
+  const items = buildFeed(bookings, now, alerts, notices);
   return { uid, bookings, items, unread: new Set(items.filter((i) => !read.includes(i.id)).map((i) => i.id)) };
 }
