@@ -1,15 +1,16 @@
 import Feather from '@expo/vector-icons/Feather';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
-import { SPORT_ICONS } from '@/components/SportChip';
 import { slotStart } from '@/features/booking/cancellation';
 import { bookingStatus, daysUntil, describeBooking, inDaysLabel, type BookingStatus } from '@/features/booking/view';
 import { getLocation } from '@/features/location/catalog';
@@ -22,6 +23,7 @@ import { useProfileStore } from '@/stores/profile';
 import { useSession } from '@/stores/session';
 import { colors, gutter, radius } from '@/theme/tokens';
 
+const SAMPLE_COVER = require('../../../../assets/images/sports/badminton-hall.jpg');
 const TABS: BookingStatus[] = ['upcoming', 'completed', 'cancelled'];
 const NONE: Booking[] = [];
 
@@ -122,42 +124,51 @@ export default function Bookings() {
             const badge =
               tab === 'upcoming' ? inDaysLabel(daysUntil(b, now), t) : t(`bookings.${tab}`);
             return (
-              <Pressable key={b.id} onPress={open} accessibilityRole="button" style={styles.card}>
-                <View style={styles.row}>
-                  <View style={[styles.icon, next && styles.iconNext]}>
-                    <MaterialCommunityIcons name={SPORT_ICONS[b.sport]} size={26} color={next ? colors.white : colors.primary} />
-                  </View>
-                  <View style={styles.flex}>
-                    <AppText variant="heading" weight="bold">
-                      {d.title}
-                    </AppText>
-                    <AppText variant="body" color={colors.muted}>
-                      {d.date} · {d.range}
-                    </AppText>
+              <Pressable key={b.id} onPress={open} accessibilityRole="button" accessibilityLabel={`${d.title}. ${d.date}, ${d.range}. ${d.venueName}`} style={[styles.card, tab === 'cancelled' && styles.dim]}>
+                <View style={styles.photo}>
+                  <Image source={d.venue?.photos[b.sport] ?? d.venue?.cover ?? SAMPLE_COVER} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <View style={StyleSheet.absoluteFill} pointerEvents="none">
+                    <Svg width="100%" height="100%">
+                      <Defs>
+                        <LinearGradient id="myBookingShade" x1="0" y1="0" x2="0" y2="1">
+                          <Stop offset="0.2" stopColor={colors.ink} stopOpacity={0} />
+                          <Stop offset="1" stopColor={colors.ink} stopOpacity={0.85} />
+                        </LinearGradient>
+                      </Defs>
+                      <Rect x="0" y="0" width="100%" height="100%" fill="url(#myBookingShade)" />
+                    </Svg>
                   </View>
                   <View style={[styles.badge, next && styles.badgeNext]}>
                     <AppText variant="caption" weight="semibold" color={next ? colors.primary : colors.ink2}>
                       {badge}
                     </AppText>
                   </View>
+                  <AppText variant="heading" weight="bold" color={colors.white} numberOfLines={1} style={styles.photoTitle}>
+                    {d.title}
+                  </AppText>
                 </View>
-                <AppText variant="body" color={colors.muted} style={styles.venue}>
-                  {d.venueName} · {b.id}
-                </AppText>
-                {tab === 'completed' ? (
-                  b.rating ? (
-                    <AppText variant="body" color={colors.muted} style={styles.rated}>
-                      {t('rate.yours', { stars: b.rating.stars })}
-                    </AppText>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      label={t('rate.action')}
-                      onPress={() => router.push({ pathname: '/booking/[id]/rate', params: { id: b.id } })}
-                      style={styles.rate}
-                    />
-                  )
-                ) : null}
+                <View style={styles.body}>
+                  <AppText variant="bodyLg" weight="bold">
+                    {d.date} · {d.range}
+                  </AppText>
+                  <AppText variant="body" color={colors.muted} numberOfLines={1}>
+                    {d.venueName} · {b.id}
+                  </AppText>
+                  {tab === 'completed' ? (
+                    b.rating ? (
+                      <AppText variant="body" color={colors.muted} style={styles.rated}>
+                        {t('rate.yours', { stars: b.rating.stars })}
+                      </AppText>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        label={t('rate.action')}
+                        onPress={() => router.push({ pathname: '/booking/[id]/rate', params: { id: b.id } })}
+                        style={styles.rate}
+                      />
+                    )
+                  ) : null}
+                </View>
               </Pressable>
             );
           })}
@@ -225,15 +236,15 @@ const styles = StyleSheet.create({
   tab: { paddingVertical: 12, borderBottomWidth: 2.5, borderBottomColor: 'transparent' },
   tabOn: { borderBottomColor: colors.primary },
   list: { padding: gutter, gap: 14 },
-  card: { padding: 16, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  icon: { width: 52, height: 52, borderRadius: radius.lg, backgroundColor: colors.primary50, alignItems: 'center', justifyContent: 'center' },
-  iconNext: { backgroundColor: colors.ink },
-  badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.bg2 },
+  card: { borderRadius: radius.xl, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white, overflow: 'hidden' },
+  dim: { opacity: 0.7 },
+  photo: { height: 120, justifyContent: 'flex-end' },
+  photoTitle: { paddingHorizontal: 14, paddingBottom: 10 },
+  body: { gap: 2, paddingHorizontal: 14, paddingVertical: 12 },
+  badge: { position: 'absolute', top: 10, right: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.white },
   badgeNext: { backgroundColor: colors.primary50 },
-  venue: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.line },
-  rate: { marginTop: 14 },
-  rated: { marginTop: 10 },
+  rate: { marginTop: 10 },
+  rated: { marginTop: 6 },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: gutter, paddingTop: 12 },
   empty: { flex: 1, padding: gutter },
   emptyCentre: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10 },
